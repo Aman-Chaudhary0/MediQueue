@@ -41,26 +41,29 @@ const AdminDashNav = () => {
 
   return (
     <>
-    <nav className="flex w-full justify-between gap-4 rounded-2xl border border-gray-100 bg-white px-4 py-4 shadow-sm sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+    <nav className="w-full rounded-3xl border border-white/60 bg-white/75 p-4 shadow-lg backdrop-blur-xl sm:p-6">
 
-                {/* Left Section */}
-                <div className='flex flex-col gap-4'>
-                    <div>
-                        <h1 className="text-2xl sm:text-3xl font-bold text-gray-800">
+          <div className='flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between'>
+
+          {/* Left Section */}
+          <div className='flex flex-col gap-4'>
+            <div>
+              <div className='mb-2 inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.28em] text-indigo-700'>Admin panel</div>
+              <h1 className="text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl">
                             Admin Dashboard
                         </h1>
-                        <p className="text-sm text-gray-500 ">
+              <p className="mt-1 text-sm text-gray-600">
                             Welcome back, Aman! Here's what's happening today.
                         </p>
                     </div>
 
 
 
-                    <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                         <button
                           type="button"
                           onClick={() => navigate('/admin/manage-doctors')}
-                          className="w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 sm:w-auto"
+                className="w-full rounded-full bg-gradient-to-r from-indigo-600 to-cyan-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-200 transition hover:scale-[1.01] sm:w-auto"
                         >
                             Manage Doctors
                         </button>
@@ -68,7 +71,7 @@ const AdminDashNav = () => {
                         <button
                           type="button"
                           onClick={() => navigate('/admin/analytics')}
-                          className="w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 sm:w-auto"
+                className="w-full rounded-full bg-gradient-to-r from-sky-500 to-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-sky-200 transition hover:scale-[1.01] sm:w-auto"
                         >
                             Analytics
                         </button>
@@ -76,7 +79,7 @@ const AdminDashNav = () => {
                         <button
                           type="button"
                           onClick={() => navigate('/change-password')}
-                          className="w-full rounded-xl border border-blue-200 bg-white px-4 py-2.5 text-sm font-medium text-blue-700 transition hover:bg-blue-50 sm:w-auto"
+                className="w-full rounded-full border border-indigo-200 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50 sm:w-auto"
                         >
                             Change Password
                         </button>
@@ -84,7 +87,7 @@ const AdminDashNav = () => {
                 </div>
 
                 {/* Right Section */}
-                <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center lg:w-auto">
+          <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center lg:w-auto">
 
                  
 
@@ -92,20 +95,20 @@ const AdminDashNav = () => {
 
                         {/* Profile Tab */}
                         <div
-                          className="flex min-w-0 items-center gap-3 rounded-xl bg-gray-50 px-3 py-2 cursor-pointer transition hover:bg-gray-100"
+                          className="flex min-w-0 items-center gap-3 rounded-2xl border border-gray-100 bg-white px-3 py-2.5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
                         >
 
                             <img
                                 src={assets.adminProfile}
                                 alt="profile"
-                                className="h-11 w-11 rounded-full object-cover"
+                                className="h-12 w-12 rounded-2xl object-cover ring-2 ring-indigo-100"
                             />
 
                             <div className="min-w-0">
-                                <h3 className="truncate text-sm font-semibold text-gray-800">
+                                <h3 className="truncate text-sm font-semibold text-gray-900">
                                     Aman Chaudhary
                                 </h3>
-                                <p className="text-xs text-gray-500">
+                                <p className="text-xs font-medium text-gray-500">
                                     Admin
                                 </p>
                             </div>
@@ -115,7 +118,7 @@ const AdminDashNav = () => {
                         <button
                           type="button"
                           onClick={handleLogoutClick}
-                          className="flex items-center gap-2 rounded-xl bg-red-50 px-3 py-2 text-red-600 transition hover:bg-red-100"
+                          className="flex items-center gap-2 rounded-full bg-gradient-to-r from-rose-500 to-red-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-rose-200 transition hover:scale-[1.01]"
                           title="Logout"
                         >
                           <LogOut size={18} />
@@ -124,13 +127,14 @@ const AdminDashNav = () => {
                     </div>
 
                 </div>
+                </div>
             </nav>
 
             {/* Logout Confirmation Modal */}
             {isLogoutModalOpen && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-                <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-lg sm:w-96">
-                  <h2 className="mb-2 text-lg font-semibold text-gray-800">Confirm Logout</h2>
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
+                <div className="w-full max-w-sm rounded-3xl border border-white/60 bg-white p-6 shadow-2xl">
+                  <h2 className="mb-2 text-lg font-semibold text-gray-900">Confirm Logout</h2>
                   <p className="mb-6 text-sm text-gray-600">
                     {!confirmLogout
                       ? 'Are you sure you want to logout?'
@@ -142,7 +146,7 @@ const AdminDashNav = () => {
                       type="button"
                       onClick={handleCloseModal}
                       disabled={isLoggingOut}
-                      className="flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+                      className="flex-1 rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
                     >
                       Cancel
                     </button>
@@ -150,7 +154,7 @@ const AdminDashNav = () => {
                       <button
                         type="button"
                         onClick={() => setConfirmLogout(true)}
-                        className="flex-1 rounded-lg bg-yellow-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-yellow-600"
+                        className="flex-1 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2 text-sm font-semibold text-white transition hover:scale-[1.01]"
                       >
                         Yes, I'm sure
                       </button>
@@ -159,7 +163,7 @@ const AdminDashNav = () => {
                         type="button"
                         onClick={handleConfirmLogout}
                         disabled={isLoggingOut}
-                        className="flex-1 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-50"
+                        className="flex-1 rounded-xl bg-gradient-to-r from-rose-500 to-red-500 px-4 py-2 text-sm font-semibold text-white transition hover:scale-[1.01] disabled:opacity-50"
                       >
                         {isLoggingOut ? 'Logging out...' : 'Confirm Logout'}
                       </button>

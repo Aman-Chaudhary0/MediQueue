@@ -9,19 +9,23 @@ const Home = () => {
 // ==========================================================================================================================================================================
 
     return (
-        <div>
+        <div className='min-h-screen'>
             <Navbar />
 
-            <div className='bg-gray-100'>
+            <main className='bg-gray-100/60 pb-12 sm:pb-16'>
 
                 <HomeHeroSection />
 
-                <HomeHowWorks />
+                <div className='mq-page-shell'>
+                    <HomeHowWorks />
+                </div>
 
-                <HomeWhyChoose />
+                <div className='mq-page-shell'>
+                    <HomeWhyChoose />
+                </div>
               
 
-            </div>
+            </main>
 
         </div>
     )

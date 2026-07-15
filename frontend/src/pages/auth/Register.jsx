@@ -126,26 +126,30 @@ const Login = () => {
   }
 
   return (
-    <div className="flex flex-col lg:flex-row min-h-screen">
+    <div className="flex min-h-screen flex-col lg:flex-row">
       <AuthHeader />
 
-      <div className="w-full lg:w-1/2 flex items-center justify-center px-4 py-8 sm:py-0">
+      <div className="flex w-full items-center justify-center px-4 py-10 sm:px-6 lg:w-1/2 lg:py-12">
         <div className="w-full max-w-md">
-          <div className="lg:hidden mb-6 text-center">
-            <img src={assets.homepage_logo} alt="logo" className="w-10 h-10 mx-auto mb-2 rounded-full" />
-            <h1 className="text-xl font-semibold">Medi<span className="text-blue-800">Queue</span></h1>
-            <p className="text-xs italic">Your health, our priority</p>
+          <div className="mb-6 text-center lg:hidden">
+            <img src={assets.homepage_logo} alt="logo" className="mx-auto mb-3 h-12 w-12 rounded-2xl shadow-md" />
+            <h1 className="text-2xl font-semibold text-gray-900">Medi<span className="text-indigo-600">Queue</span></h1>
+            <p className="text-xs font-medium uppercase tracking-[0.24em] text-gray-500">Your health, our priority</p>
           </div>
 
-          <div className="p-6 sm:p-8 bg-white rounded-lg shadow-lg">
-            <h2 className="text-2xl sm:text-3xl font-bold mb-2 sm:mb-4 text-center">Create Account</h2>
+          <div className="glass-card rounded-4xl p-6 sm:p-8">
+            <div className="mb-6 text-center">
+              <div className="mx-auto mb-3 inline-flex items-center rounded-full bg-indigo-50 px-4 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-indigo-700">Register</div>
+              <h2 className="text-3xl font-bold tracking-tight text-gray-900">Create Account</h2>
+              <p className="mt-2 text-sm text-gray-600">Join MediQueue and start managing appointments.</p>
+            </div>
     
 
             {error && (
-              <div className="mb-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded-md text-sm">{error}</div>
+              <div className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
             )}
             {success && (
-              <div className="mb-4 p-3 bg-green-100 border border-green-400 text-green-700 rounded-md text-sm">{success}</div>
+              <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{success}</div>
             )}
 
             <form className="space-y-4 sm:space-y-5" onSubmit={(e) => e.preventDefault()} noValidate>
@@ -154,7 +158,7 @@ const Login = () => {
                 <input
                   type="text" id="name" placeholder="Enter your full name"
                   value={formData.name} onChange={handleChange} onBlur={handleBlur}
-                  className={`${fieldClass(fieldErrors.name)} mt-1 p-2 sm:p-3 text-sm sm:text-base`}
+                  className={`${fieldClass(fieldErrors.name)} mt-1 p-3 text-sm sm:text-base`}
                 />
                 {fieldErrors.name && <p className="mt-1 text-xs text-red-500">{fieldErrors.name}</p>}
               </div>
@@ -165,12 +169,12 @@ const Login = () => {
                   <input
                     type="email" id="email" placeholder="Enter your email"
                     value={formData.email} onChange={handleChange} onBlur={handleBlur}
-                    className={`${fieldClass(fieldErrors.email)} flex-1 p-2 sm:p-3 text-sm sm:text-base`}
+                    className={`${fieldClass(fieldErrors.email)} flex-1 p-3 text-sm sm:text-base`}
                   />
                   <button
                     type="button" onClick={handleSendOtp}
                     disabled={loading}
-                    className="shrink-0 bg-blue-600 text-white px-3 sm:px-4 py-2 text-sm rounded-md hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+                    className="shrink-0 rounded-full bg-linear-to-r from-indigo-600 to-cyan-500 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-200 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {loading ? 'Sending...' : emailVerified ? 'Verified ✓' : 'Verify'}
                   </button>
@@ -183,7 +187,7 @@ const Login = () => {
                 <input
                   type="password" id="password" placeholder="Enter your password"
                   value={formData.password} onChange={handleChange} onBlur={handleBlur}
-                  className={`${fieldClass(fieldErrors.password)} mt-1 p-2 sm:p-3 text-sm sm:text-base`}
+                  className={`${fieldClass(fieldErrors.password)} mt-1 p-3 text-sm sm:text-base`}
                 />
                 {fieldErrors.password
                   ? <p className="mt-1 text-xs text-red-500">{fieldErrors.password}</p>
@@ -196,7 +200,7 @@ const Login = () => {
                 <input
                   type="password" id="confirm_password" placeholder="Confirm your password"
                   value={formData.confirm_password} onChange={handleChange} onBlur={handleBlur}
-                  className={`${fieldClass(fieldErrors.confirm_password)} mt-1 p-2 sm:p-3 text-sm sm:text-base`}
+                  className={`${fieldClass(fieldErrors.confirm_password)} mt-1 p-3 text-sm sm:text-base`}
                 />
                 {fieldErrors.confirm_password && (
                   <p className="mt-1 text-xs text-red-500">{fieldErrors.confirm_password}</p>
@@ -208,26 +212,26 @@ const Login = () => {
                 type="button"
                 disabled={!emailVerified}
                 onClick={() => emailVerified && navigate('/patient/dashboard', { replace: true })}
-                className="w-full bg-blue-600 text-white py-2 sm:py-3 px-4 text-sm sm:text-base rounded-md hover:bg-blue-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+                className="w-full rounded-full bg-linear-to-r from-indigo-600 to-cyan-500 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-200 transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {emailVerified ? 'Registered ✓' : 'Register (verify email first)'}
               </button>
 
               <p className="text-center text-xs sm:text-sm text-gray-600">
                 Already have an account?{' '}
-                <button type="button" onClick={() => navigate('/login')} className="text-blue-600 hover:underline">
+                <button type="button" onClick={() => navigate('/login')} className="font-semibold text-indigo-700 hover:text-indigo-800">
                   Login here
                 </button>
               </p>
             </form>
           </div>
 
-          <div className="mt-4 sm:mt-6 p-6 sm:p-8 bg-white rounded-lg shadow-lg text-center">
-            <p className="text-xs sm:text-sm font-semibold mb-3">Are you a Doctor?</p>
-            <p className="text-xs sm:text-sm mb-3">Contact an administrator to create your account</p>
+          <div className="mt-4 rounded-3xl border border-white/60 bg-white/75 p-6 text-center shadow-lg backdrop-blur-xl sm:mt-6 sm:p-8">
+            <p className="mb-3 text-sm font-semibold text-gray-900">Are you a Doctor?</p>
+            <p className="mb-4 text-sm text-gray-600">Contact an administrator to create your account.</p>
             <button
               type="button" onClick={() => navigate('/contact-us')}
-              className="w-full bg-gray-600 text-white py-2 sm:py-3 px-4 text-sm sm:text-base rounded-md hover:bg-gray-700 transition-colors"
+              className="w-full rounded-full border border-gray-200 bg-white px-4 py-3 text-sm font-semibold text-gray-800 shadow-sm hover:bg-gray-50"
             >
               Contact Admin
             </button>
@@ -236,24 +240,24 @@ const Login = () => {
       </div>
 
       {otpOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md bg-white rounded-lg shadow-lg p-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl border border-white/60 bg-white p-5 shadow-2xl sm:p-6">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h3 className="text-xl font-bold">Verify OTP</h3>
+                <h3 className="text-xl font-bold text-gray-900">Verify OTP</h3>
                 <p className="text-sm text-gray-600 mt-1">
                   Enter the OTP sent to <span className="font-semibold">{pendingEmail}</span>
                 </p>
               </div>
-              <button type="button" onClick={() => { if (!otpLoading) setOtpOpen(false) }} className="text-gray-500 hover:text-gray-800">✕</button>
+              <button type="button" onClick={() => { if (!otpLoading) setOtpOpen(false) }} className="rounded-full p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-800">✕</button>
             </div>
 
             <form className="mt-4 space-y-3" onSubmit={handleVerifyOtp} noValidate>
               {otpError && (
-                <div className="p-3 bg-red-100 border border-red-400 text-red-700 rounded-md text-sm">{otpError}</div>
+                <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{otpError}</div>
               )}
               {otpSuccess && (
-                <div className="p-3 bg-green-100 border border-green-400 text-green-700 rounded-md text-sm">{otpSuccess}</div>
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{otpSuccess}</div>
               )}
               <div>
                 <label className="block text-xs sm:text-sm font-medium text-gray-700">OTP</label>
@@ -262,12 +266,12 @@ const Login = () => {
                   onChange={(e) => { setOtpValue(e.target.value); setOtpError('') }}
                   placeholder="Enter 6-digit OTP"
                   inputMode="numeric"
-                  className={`${fieldClass(!!otpError)} mt-1 p-2 sm:p-3 text-sm sm:text-base`}
+                  className={`${fieldClass(!!otpError)} mt-1 p-3 text-sm sm:text-base`}
                 />
               </div>
               <button
                 type="submit" disabled={otpLoading}
-                className="w-full bg-blue-600 text-white py-2 sm:py-3 px-4 text-sm sm:text-base rounded-md hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+                className="w-full rounded-full bg-linear-to-r from-indigo-600 to-cyan-500 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-200 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {otpLoading ? 'Verifying...' : 'Verify OTP'}
               </button>

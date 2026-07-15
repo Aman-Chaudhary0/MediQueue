@@ -14,51 +14,53 @@ const HomeHeroSection = () => {
 // ==========================================================================================================================================================================
 
     return (
-        <div className='max-w-4xl mx-auto flex flex-col lg:flex-row items-center justify-between px-4 py-12 lg:py-20 gap-8 lg:gap-12'>
-        <div className='w-full lg:w-1/2'>
+        <section className='mq-page-shell py-10 sm:py-14 lg:py-20'>
+        <div className='grid items-center gap-8 overflow-hidden rounded-4xl border border-white/60 bg-white/65 p-5 shadow-xl backdrop-blur-xl lg:grid-cols-2 lg:p-10'>
+        <div className='w-full'>
 
-            <h1 className='text-2xl sm:text-3xl lg:text-4xl font-bold text-gray-800 mb-3 lg:mb-4'>Track Your Turn in <span className='text-blue-600'>Real-Time.</span></h1>
-            <p className='text-sm sm:text-base text-gray-600 mb-4 lg:mb-6'>Smart Doctor Queue System helps patients book appointments, get real-time updates, and reduce waiting time at hospitals.</p>
+            <div className='mb-4 inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-indigo-50 px-4 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-indigo-700'>
+                <ShieldCheck size={14} /> Queue management reimagined
+            </div>
+            <h1 className='max-w-xl text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl lg:text-5xl'>Track your turn in <span className='bg-linear-to-r from-indigo-600 via-cyan-500 to-pink-500 bg-clip-text text-transparent'>real time.</span></h1>
+            <p className='mt-4 max-w-xl text-sm leading-7 text-gray-600 sm:text-base'>MediQueue helps patients book appointments, get live queue updates, and reduce waiting time with a cleaner, calmer healthcare experience.</p>
 
-            <div className='flex flex-col gap-2 sm:gap-3'>
+            <div className='mt-6 flex flex-col gap-3 sm:flex-row'>
                 {shouldShowBookAppointment && (
                     <button
                         onClick={() => navigate('/patient/book-appointment')}
-                        className='w-full sm:w-auto bg-blue-600 text-white py-2.5 px-6 text-sm sm:text-base rounded-md hover:bg-blue-700 transition-colors font-medium'
+                        className='w-full sm:w-auto rounded-full bg-linear-to-r from-indigo-600 to-cyan-500 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-200 hover:scale-[1.01]'
                     >
                         Book Appointment
                     </button>
                 )}
-                <button className='w-full sm:w-auto bg-gray-300 text-gray-800 py-2.5 px-6 text-sm sm:text-base rounded-md hover:bg-gray-400 transition-colors font-medium'>How It Works</button>
+                <button className='w-full sm:w-auto rounded-full border border-gray-200 bg-white px-6 py-3 text-sm font-semibold text-gray-700 shadow-sm hover:bg-gray-50'>How It Works</button>
             </div>
 
-
-
-            <div className='mt-6 lg:mt-10'>
-
-
-                <div className='flex flex-col  sm:flex-row items-start sm:items-center gap-4 sm:gap-6 lg:gap-8'>
-                    <div className='flex items-center space-x-2'>
-                        <ShieldCheck className='text-blue-600 h-8 w-8 sm:h-10 sm:w-10 lg:h-12 lg:w-12 shrink-0' />
-                        <span className='text-xs sm:text-sm text-gray-800'>Safe and Secure</span>
-                    </div>
-                    <div className='flex items-center space-x-2'>
-                        <Clock className='text-blue-600 h-8 w-8 sm:h-10 sm:w-10 lg:h-12 lg:w-12 shrink-0' />
-                        <span className='text-xs sm:text-sm text-gray-800'>Real-Time Waiting</span>
-                    </div>
-                    <div className='flex items-center space-x-2'>
-                        <Bell className='text-blue-600 h-8 w-8 sm:h-10 sm:w-10 lg:h-12 lg:w-12 shrink-0' />
-                        <span className='text-xs sm:text-sm text-gray-800'>Smart Notifications</span>
-                    </div>
+            <div className='mt-8 grid gap-3 sm:grid-cols-3'>
+                <div className='rounded-2xl border border-gray-100 bg-white p-4 shadow-sm'>
+                    <ShieldCheck className='mb-3 rounded-xl bg-indigo-50 p-2 text-indigo-600' size={40} />
+                    <div className='text-sm font-semibold text-gray-900'>Safe and secure</div>
+                    <p className='mt-1 text-xs leading-5 text-gray-600'>Protected access and reliable account flows.</p>
                 </div>
-
+                <div className='rounded-2xl border border-gray-100 bg-white p-4 shadow-sm'>
+                    <Clock className='mb-3 rounded-xl bg-cyan-50 p-2 text-cyan-600' size={40} />
+                    <div className='text-sm font-semibold text-gray-900'>Real-time waiting</div>
+                    <p className='mt-1 text-xs leading-5 text-gray-600'>See queue progress without leaving the page.</p>
+                </div>
+                <div className='rounded-2xl border border-gray-100 bg-white p-4 shadow-sm'>
+                    <Bell className='mb-3 rounded-xl bg-pink-50 p-2 text-pink-500' size={40} />
+                    <div className='text-sm font-semibold text-gray-900'>Smart notifications</div>
+                    <p className='mt-1 text-xs leading-5 text-gray-600'>Get timely updates and smoother appointment flow.</p>
+                </div>
             </div>
 
         </div>
-        <div className='w-full lg:w-1/2'>
-                        <img src={assets.personSit} alt="Person Sitting" className='w-full h-auto' />
-                    </div>
+        <div className='relative w-full overflow-hidden rounded-3xl border border-white/70 bg-linear-to-br from-indigo-500 via-cyan-400 to-pink-400 p-3 shadow-2xl'>
+            <div className='absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.28),transparent_28%),radial-gradient(circle_at_bottom_left,rgba(255,255,255,0.18),transparent_26%)]' />
+            <img src={assets.personSit} alt="Person Sitting" className='relative z-10 w-full h-auto rounded-[1.4rem] object-cover' />
+        </div>
                 </div>
+        </section>
         
     )
 }

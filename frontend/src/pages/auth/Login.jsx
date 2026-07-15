@@ -76,28 +76,31 @@ const Login = () => {
   }
 
   return (
-    <div className="flex flex-col lg:flex-row min-h-screen">
+    <div className="flex min-h-screen flex-col lg:flex-row">
       <AuthHeader />
 
-      <div className="w-full lg:w-1/2 flex items-center justify-center px-4 py-8 sm:py-0">
+      <div className="flex w-full items-center justify-center px-4 py-10 sm:px-6 lg:w-1/2 lg:py-12">
         <div className="w-full max-w-md">
-          <div className="lg:hidden mb-6 text-center">
-            <img src={assets.homepage_logo} alt="logo" className="w-10 h-10 mx-auto mb-2 rounded-full" />
-            <h1 className="text-xl font-semibold">Medi<span className="text-blue-800">Queue</span></h1>
-            <p className="text-xs italic">Your health, our priority</p>
+          <div className="mb-6 text-center lg:hidden">
+            <img src={assets.homepage_logo} alt="logo" className="mx-auto mb-3 h-12 w-12 rounded-2xl shadow-md" />
+            <h1 className="text-2xl font-semibold text-gray-900">Medi<span className="text-indigo-600">Queue</span></h1>
+            <p className="text-xs font-medium uppercase tracking-[0.24em] text-gray-500">Your health, our priority</p>
           </div>
 
-          <div className="p-6 sm:p-8 bg-white rounded-lg shadow-lg">
-            <h2 className="text-2xl sm:text-3xl font-bold mb-2 sm:mb-4 text-center">Welcome Back!</h2>
-            <p className="text-xs sm:text-sm italic mb-4 sm:mb-6 text-center">Login to continue to your account</p>
+          <div className="glass-card rounded-[2rem] p-6 sm:p-8">
+            <div className="mb-6 text-center">
+              <div className="mx-auto mb-3 inline-flex items-center rounded-full bg-indigo-50 px-4 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-indigo-700">Sign in</div>
+              <h2 className="text-3xl font-bold tracking-tight text-gray-900">Welcome back!</h2>
+              <p className="mt-2 text-sm text-gray-600">Login to continue to your account.</p>
+            </div>
 
             {error && (
-              <div className="mb-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded-md text-sm">
+              <div className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                 {error}
               </div>
             )}
             {success && (
-              <div className="mb-4 p-3 bg-green-100 border border-green-400 text-green-700 rounded-md text-sm">
+              <div className="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
                 {success}
               </div>
             )}
@@ -114,7 +117,7 @@ const Login = () => {
                   value={formData.email}
                   onChange={handleChange}
                   onBlur={handleBlur}
-                  className={`${fieldClass(fieldErrors.email)} mt-1 p-2 sm:p-3 text-sm sm:text-base`}
+                  className={`${fieldClass(fieldErrors.email)} mt-1 p-3 text-sm sm:text-base`}
                 />
                 {fieldErrors.email && (
                   <p className="mt-1 text-xs text-red-500">{fieldErrors.email}</p>
@@ -132,7 +135,7 @@ const Login = () => {
                   value={formData.password}
                   onChange={handleChange}
                   onBlur={handleBlur}
-                  className={`${fieldClass(fieldErrors.password)} mt-1 p-2 sm:p-3 text-sm sm:text-base`}
+                  className={`${fieldClass(fieldErrors.password)} mt-1 p-3 text-sm sm:text-base`}
                 />
                 {fieldErrors.password && (
                   <p className="mt-1 text-xs text-red-500">{fieldErrors.password}</p>
@@ -143,23 +146,23 @@ const Login = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/forgot-password')}
-                  className="text-xs sm:text-sm text-blue-600 hover:underline"
+                  className="text-xs sm:text-sm font-semibold text-indigo-700 hover:text-indigo-800"
                 >
                   Forgot Password?
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full sm:w-auto bg-blue-600 text-white py-2 sm:py-3 px-6 text-sm sm:text-base rounded-md hover:bg-blue-700 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed"
+                  className="w-full rounded-full bg-gradient-to-r from-indigo-600 to-cyan-500 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-200 transition hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
                 >
                   {loading ? 'Logging in...' : 'Login'}
                 </button>
               </div>
             </form>
 
-            <p className="text-center text-xs sm:text-sm mt-4 text-gray-600">
+            <p className="mt-5 text-center text-xs sm:text-sm text-gray-600">
               Don't have an account?{' '}
-              <button onClick={() => navigate('/register')} className="text-blue-600 hover:underline">
+              <button onClick={() => navigate('/register')} className="font-semibold text-indigo-700 hover:text-indigo-800">
                 Register here
               </button>
             </p>

@@ -1,63 +1,58 @@
+import { Clock, Bell, Users, ShieldCheck, Sparkles } from 'lucide-react'
 import React from 'react'
-import { Clock, Bell, Users } from 'lucide-react'
 import { assets } from '../../assets/assets'
-assets
-
 
 const AuthHeader = () => {
 
 // ==========================================================================================================================================================================
 
     return (
-        <div className='w-full lg:w-1/2 relative hidden lg:block'>
-            {/* =============== LOGO  =========================== */}
-            <div>
-                <img src={assets.hospital_lobby} alt="hospital lobby" className='w-full h-screen object-cover rounded-2xl' />
+        <aside className='relative hidden overflow-hidden lg:block lg:w-1/2'>
+            <div className='absolute inset-0 bg-slate-950/35' />
+            <img src={assets.hospital_lobby} alt="hospital lobby" className='h-screen w-full object-cover' />
 
-                <div className='absolute top-0 left-0 m-2 sm:m-4 flex items-center'>
-                    <img src={assets.homepage_logo} alt="logo" className='w-8 sm:w-12 h-8 sm:h-12 mr-2 rounded-full' />
+            <div className='absolute inset-0 flex flex-col justify-between p-6 xl:p-8'>
+                <div className='flex items-center gap-3 rounded-2xl bg-white/15 px-4 py-3 text-white backdrop-blur-md'>
+                    <img src={assets.homepage_logo} alt="logo" className='h-12 w-12 rounded-2xl shadow-lg' />
                     <div>
-                        <h1 className='text-lg sm:text-2xl font-semibold'>Medi<span className='text-blue-800'>Queue</span></h1>
-                        <p className='text-xs sm:text-sm italic'>Your health, our priority</p>
+                        <h1 className='text-xl font-semibold'>Medi<span className='text-cyan-200'>Queue</span></h1>
+                        <p className='text-xs text-white/80'>Your health, our priority</p>
+                    </div>
+                </div>
+
+                <div className='max-w-xl space-y-6 text-white'>
+                    <div className='inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-xs font-semibold uppercase tracking-[0.3em] backdrop-blur-md'>
+                        <Sparkles size={14} /> Smart queue experience
+                    </div>
+                    <h1 className='text-4xl font-bold leading-tight xl:text-5xl'>Skip the wait, <span className='text-cyan-200'>feel in control.</span></h1>
+                    <p className='max-w-lg text-sm leading-7 text-white/85 xl:text-base'>Book appointments, track your queue in real time, and move through care with a calm, premium experience that feels modern and effortless.</p>
+
+                    <div className='grid gap-3 sm:grid-cols-3'>
+                        <div className='rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md'>
+                            <Users className='mb-3 rounded-xl bg-white/15 p-2 text-cyan-100' size={44} />
+                            <h3 className='text-sm font-semibold'>Live queue</h3>
+                            <p className='mt-1 text-xs leading-5 text-white/75'>Track your position and receive instant updates.</p>
+                        </div>
+                        <div className='rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md'>
+                            <Clock className='mb-3 rounded-xl bg-white/15 p-2 text-cyan-100' size={44} />
+                            <h3 className='text-sm font-semibold'>Fast booking</h3>
+                            <p className='mt-1 text-xs leading-5 text-white/75'>Schedule visits quickly with a cleaner workflow.</p>
+                        </div>
+                        <div className='rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md'>
+                            <Bell className='mb-3 rounded-xl bg-white/15 p-2 text-cyan-100' size={44} />
+                            <h3 className='text-sm font-semibold'>Smart alerts</h3>
+                            <p className='mt-1 text-xs leading-5 text-white/75'>Stay updated with timely reminders and status changes.</p>
+                        </div>
+                    </div>
+
+                    <div className='flex flex-wrap gap-3 pt-2 text-xs font-medium text-white/85'>
+                        <span className='inline-flex items-center gap-2 rounded-full bg-white/12 px-4 py-2 backdrop-blur-md'><ShieldCheck size={14} /> Secure access</span>
+                        <span className='inline-flex items-center gap-2 rounded-full bg-white/12 px-4 py-2 backdrop-blur-md'><Clock size={14} /> Responsive booking</span>
+                        <span className='inline-flex items-center gap-2 rounded-full bg-white/12 px-4 py-2 backdrop-blur-md'><Bell size={14} /> Instant notifications</span>
                     </div>
                 </div>
             </div>
-
-
-            {/* // =============== TEXT OVERLAY  =========================== */}
-            <div className='absolute top-16 sm:top-27 left-0 m-2 sm:m-4'>
-                <h1 className='text-2xl sm:text-4xl font-bold mb-2'>Skip the Wait, <br /> <span className='text-blue-800'>Save Your Time.</span></h1>
-                <p className='relative text-xs sm:text-sm italic'>Book appointments, track your queue in real-time, ans get the best healthcare experience.</p>
-            </div>
-
-
-            {/* ============================== FEATURES HIGHLIGHT =========================== */}
-            <div className='absolute bottom-10 left-0 m-2 sm:m-4 flex flex-col space-y-4 sm:space-y-8'>
-                <div className='flex items-center space-x-3 sm:space-x-4'>
-                    <Users className='w-8 sm:w-12 h-8 sm:h-12 text-blue-600 bg-blue-200 rounded-full shrink-0' />
-                    <div>
-                        <h3 className='text-base sm:text-lg font-semibold'>Real-Time Queue</h3>
-                        <p className='text-xs sm:text-sm italic'>Track your position in the queue and get notified when it's your turn.</p>
-                    </div>
-                </div>
-                <div className='flex items-center space-x-3 sm:space-x-4'>
-                    <Clock className='w-8 sm:w-12 h-8 sm:h-12 text-blue-600 bg-blue-200 rounded-full shrink-0' />
-                    <div>
-                        <h3 className='text-base sm:text-lg font-semibold'>Easy Booking</h3>
-                        <p className='text-xs sm:text-sm italic'>Book appointments with your preferred healthcare providers in just a few clicks.</p>
-                    </div>
-                </div>
-                <div className='flex items-center space-x-3 sm:space-x-4'>
-                    <Bell className='w-8 sm:w-12 h-8 sm:h-12 text-blue-600 bg-blue-200 rounded-full shrink-0' />
-                    <div>
-                        <h3 className='text-base sm:text-lg font-semibold'>Health Records</h3>
-                        <p className='text-xs sm:text-sm italic'>Access your health records and appointment history anytime, anywhere.</p>
-                    </div>
-                </div>
-            </div>
-
-
-        </div>
+        </aside>
     )
 }
 
