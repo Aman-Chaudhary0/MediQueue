@@ -1,4 +1,4 @@
-import { Clock } from "lucide-react";
+import { Activity, ArrowRight, Clock3, Radio, Users } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { assets } from "../../assets/assets";
@@ -54,72 +54,90 @@ const LiveQueueStatus = () => {
   }, [queue]);
 
   return (
-    <div className="flex flex-col lg:flex-row lg:items-start lg:space-x-8 mb-6 sm:mb-8 border-t border-gray-300 p-4 sm:p-8 shadow-2xl rounded gap-6">
-      <div className="w-full lg:w-2/3">
-        <h2 className="text-lg sm:text-2xl font-semibold mb-4">Live Queue Status</h2>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-4 p-2 sm:p-4">
-          <div className="bg-green-100 rounded-lg shadow-md p-4 text-center">
-            <h3 className="text-sm sm:text-lg font-semibold">Currently Serving</h3>
-            <p className="text-green-600 text-2xl sm:text-3xl font-semibold">
-              {loading ? "..." : currentlyServingToken}
-            </p>
-            <p className="text-xs sm:text-sm text-gray-600">
-              {loading ? "" : currentlyServingName}
-            </p>
+    <section className="glass-card mb-6 overflow-hidden rounded-3xl sm:mb-8">
+      <div className="flex flex-col gap-3 border-b border-indigo-100/70 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+        <div className="flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-cyan-50 text-cyan-700">
+            <Activity size={21} />
           </div>
-
-          <div className="bg-blue-100 rounded-lg shadow-md p-4 text-center">
-            <h3 className="text-sm sm:text-lg font-semibold">Your Token</h3>
-            <p className="text-blue-600 text-2xl sm:text-3xl font-semibold">
-              {loading ? "..." : yourToken}
-            </p>
-            <p className="text-xs sm:text-sm text-gray-600">
-              You are{" "}
-              <span className="font-bold text-blue-500">
-                {queue?.yourPosition ? queue.yourPosition : ""}
-              </span>{" "}
-              in queue
-            </p>
+          <div>
+            <h2 className="text-lg font-bold tracking-tight text-gray-900 sm:text-xl">Live queue</h2>
+            <p className="mt-0.5 text-xs text-gray-500 sm:text-sm">Stay up to date while you wait.</p>
           </div>
         </div>
+        <span className="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
+          <span className="relative flex h-2 w-2">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+          </span>
+          Updates every 5 seconds
+        </span>
+      </div>
 
-        <div className="flex my-3 sm:my-4 items-center space-x-2 p-3 sm:p-4 bg-white rounded-lg shadow-md mb-4">
-          <Clock className="w-8 sm:w-10 h-8 sm:h-10 inline-block mr-1 text-blue-600 shrink-0" />
-          <div className="mx-2">
-            <p className="text-xs sm:text-sm">Estimated Waiting Time</p>
-            <p className="text-base sm:text-lg font-bold">
-              {loading ? "..." : waitingText}
-            </p>
+      <div className="grid gap-5 p-4 sm:p-6 lg:grid-cols-[1.4fr_0.8fr] lg:gap-6 lg:p-8">
+        <div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-2xl border border-emerald-100 bg-emerald-50/75 p-4">
+              <p className="text-xs font-semibold text-emerald-800">Currently serving</p>
+              <p className="mt-2 text-3xl font-bold tracking-tight text-emerald-700">
+                {loading ? "..." : currentlyServingToken}
+              </p>
+              <p className="mt-1 truncate text-xs text-gray-600">{loading ? "Updating…" : currentlyServingName}</p>
+            </div>
+
+            <div className="rounded-2xl border border-indigo-100 bg-indigo-50/75 p-4">
+              <p className="text-xs font-semibold text-indigo-800">Your token</p>
+              <p className="mt-2 text-3xl font-bold tracking-tight text-indigo-700">
+                {loading ? "..." : yourToken}
+              </p>
+              <p className="mt-1 text-xs text-gray-600">{loading ? "Checking position…" : yourPositionText}</p>
+            </div>
+
+            <div className="rounded-2xl border border-cyan-100 bg-cyan-50/75 p-4">
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-cyan-900">
+                <Clock3 size={14} /> Estimated wait
+              </p>
+              <p className="mt-2 text-2xl font-bold tracking-tight text-cyan-800">
+                {loading ? "..." : waitingText}
+              </p>
+              <p className="mt-1 text-xs text-gray-600">Approximate time</p>
+            </div>
           </div>
+
+          {error ? (
+            <div role="alert" className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {error}
+            </div>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={() => navigate('/patient/live-queue')}
+            className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-linear-to-r from-indigo-600 to-cyan-500 px-5 py-3 text-sm font-semibold text-white shadow-md shadow-indigo-200 transition hover:-translate-y-0.5 hover:shadow-lg sm:w-auto"
+          >
+            View full queue <ArrowRight size={16} />
+          </button>
         </div>
 
-        {error ? (
-          <div className="mb-3 text-sm text-red-600 bg-red-50 border border-red-200 rounded p-3">
-            {error}
+        <div className="relative min-h-52 overflow-hidden rounded-2xl">
+          <img
+            src={assets.persons_sit}
+            alt="Patients waiting in a hospital lobby"
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+          <div className="absolute inset-0 bg-linear-to-t from-slate-950/75 via-slate-950/10 to-transparent" />
+          <div className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-slate-950/35 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md">
+            <Radio size={14} /> Queue status
           </div>
-        ) : null}
-
-        <button 
-          onClick={() => navigate('/patient/live-queue')}
-          className="w-full sm:w-auto text-blue-600 px-4 py-2 text-sm sm:text-base rounded hover:bg-blue-600 hover:text-white transition duration-300 border-2 border-blue-600 font-semibold">
-          View Live Queue
-        </button>
+          <div className="absolute inset-x-4 bottom-4 text-white">
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <Users size={17} /> Your visit, in real time
+            </div>
+            <p className="mt-1 text-xs leading-5 text-white/80">Follow your place in line and plan your wait.</p>
+          </div>
+        </div>
       </div>
-
-      <div className="w-full lg:w-1/3 relative">
-        <img
-          src={assets.persons_sit}
-          alt="Hospital Lobby"
-          className="w-full h-48 sm:h-64 object-cover rounded-lg shadow-md"
-        />
-        <button 
-          onClick={() => navigate('/patient/live-queue')}
-          className="absolute top-2 right-2 bg-red-200 text-red-600 text-xs sm:text-sm px-2 sm:px-3 py-1 rounded hover:bg-red-400 transition duration-300">
-          Live
-        </button>
-      </div>
-    </div>
+    </section>
   );
 };
 

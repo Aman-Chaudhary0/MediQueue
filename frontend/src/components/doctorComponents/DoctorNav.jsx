@@ -1,93 +1,89 @@
-import { Bell } from 'lucide-react'
-import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { useAuth } from '../../context/AuthContext'
-import { fetchWithAuth } from '../../api/fetchWithAuth'
+import { Stethoscope } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
+import { fetchWithAuth } from "../../api/fetchWithAuth";
 
 const DoctorNav = () => {
-  const navigate = useNavigate()
-  const { isAuthenticated, loading: authLoading } = useAuth()
-
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-
-  const [doctorName, setDoctorName] = useState('')
-  const [profilePic, setProfilePic] = useState('https://via.placeholder.com/100')
+  const navigate = useNavigate();
+  const { isAuthenticated, loading: authLoading } = useAuth();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [doctorName, setDoctorName] = useState("");
+  const [profilePic, setProfilePic] = useState("");
 
   useEffect(() => {
-    if (authLoading) return
-    if (!isAuthenticated) {
-      setLoading(false)
-      setError('Please login again to load doctor profile.')
-      return
-    }
+    if (authLoading || !isAuthenticated) return;
 
     const fetchMyDoctor = async () => {
       try {
-        setLoading(true)
-        setError('')
-
-        // fetching api
-        const data = await fetchWithAuth('/api/doctor/me', {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-        })
-
-        const doctor = data?.doctor
-
-        setDoctorName(doctor?.user?.name || '')
-        setProfilePic(doctor?.profilePic || 'https://via.placeholder.com/100')
-      } catch (e) {
-        setError(e?.message || 'Failed to load doctor profile')
+        setLoading(true);
+        setError("");
+        const data = await fetchWithAuth("/api/doctor/me", {
+          method: "GET",
+          headers: { "Content-Type": "application/json" },
+        });
+        const doctor = data?.doctor;
+        setDoctorName(doctor?.user?.name || "");
+        setProfilePic(doctor?.profilePic || "");
+      } catch (requestError) {
+        setError(requestError?.message || "Failed to load doctor profile");
       } finally {
-        setLoading(false)
+        setLoading(false);
       }
-    }
+    };
 
-    fetchMyDoctor()
-  }, [isAuthenticated, authLoading])
+    fetchMyDoctor();
+  }, [isAuthenticated, authLoading]);
 
-
-// ==========================================================================================================================================================================
+  const initials = doctorName.trim().charAt(0).toUpperCase() || "D";
 
   return (
-    <div className='mb-6 flex flex-col gap-4 rounded-3xl border border-white/60 bg-white/70 p-4 shadow-lg backdrop-blur-xl sm:mb-8 sm:flex-row sm:items-center sm:justify-between sm:p-6'>
-      <div>
-        <div className='mb-2 inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.28em] text-indigo-700'>
-          <Bell size={12} /> Doctor dashboard
-        </div>
-        <h1 className='text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl lg:text-4xl'>
-          {loading ? 'Welcome back, Doctor!' : `Welcome back, ${doctorName || 'Doctor'}!`}
-        </h1>
-        <p className='mt-1 text-sm text-gray-600'>Here's what's happening with your health appointments.</p>
-        {error ? <p className='text-xs text-red-600 mt-1'>{error}</p> : null}
-      </div>
-
-      <div className='flex items-center justify-between gap-3 sm:justify-start'>
-
-        <div
-          onClick={() => navigate('/doctor/profile')}
-          className='flex min-w-0 items-center gap-3 rounded-2xl border border-gray-100 bg-white px-3 py-2.5 cursor-pointer shadow-sm transition hover:-translate-y-0.5 hover:shadow-md'
-          role='button'
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') navigate('/doctor/profile')
-          }}
-        >
-          <img src={profilePic} alt='profile' className='h-12 w-12 rounded-2xl object-cover ring-2 ring-indigo-100' />
-
-          <div className='min-w-0'>
-            <h3 className='truncate text-sm font-semibold text-gray-900'>
-              {loading ? '...' : doctorName || 'Doctor'}
-            </h3>
-            <p className='text-xs font-medium text-gray-500'>Doctor</p>
+    <header className="relative mb-6 overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-950 via-indigo-950 to-indigo-800 p-5 text-white shadow-xl shadow-indigo-950/10 sm:mb-8 sm:p-8">
+      <div aria-hidden="true" className="absolute -right-16 -top-24 h-72 w-72 rounded-full bg-cyan-300/10 blur-3xl" />
+      <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-indigo-100">
+            <Stethoscope size={14} />
+            Doctor workspace
           </div>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl lg:text-4xl">
+            {loading ? "Welcome back, Doctor" : `Welcome back, ${doctorName || "Doctor"}`}
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-indigo-100 sm:text-base">
+            Your clinical overview and schedule for today.
+          </p>
+          {error && <p role="alert" className="mt-3 text-sm text-rose-200">{error}</p>}
         </div>
-      </div>
-    </div>
-  )
-}
 
-export default DoctorNav
+        <button
+          type="button"
+          onClick={() => navigate("/doctor/profile")}
+          className="flex w-full items-center gap-3 rounded-2xl border border-white/15 bg-white/10 p-3 text-left transition hover:bg-white/15 focus:outline-none focus:ring-2 focus:ring-white/80 sm:w-auto sm:min-w-52"
+          aria-label="View doctor profile"
+        >
+          {profilePic ? (
+            <img
+              src={profilePic}
+              alt=""
+              onError={() => setProfilePic("")}
+              className="h-12 w-12 shrink-0 rounded-xl object-cover ring-1 ring-white/30"
+            />
+          ) : (
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white/15 text-lg font-bold text-white ring-1 ring-white/20">
+              {initials}
+            </span>
+          )}
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold text-white">
+              {loading ? "Loading profile…" : doctorName || "Doctor"}
+            </span>
+            <span className="mt-0.5 block text-xs text-indigo-100">View your profile</span>
+          </span>
+        </button>
+      </div>
+    </header>
+  );
+};
+
+export default DoctorNav;

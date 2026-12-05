@@ -18,7 +18,11 @@ import {
   validateDoctorOtpVerificationInput,
   validateDoctorRegistrationInput,
 } from "../middlewares/validationMiddleware.js";
-import { authenticatedApiRateLimiter } from "../middlewares/authRateLimit.middleware.js";
+import {
+  authenticatedApiRateLimiter,
+  otpRequestRateLimiter,
+  otpVerificationRateLimiter,
+} from "../middlewares/authRateLimit.middleware.js";
 
 const router = express.Router();
 
@@ -29,6 +33,7 @@ router.post(
   "/register-doctor",
   protect,
   authenticatedApiRateLimiter,
+  otpRequestRateLimiter,
   authorizeRoles("admin"),
   validateDoctorRegistrationInput,
   registerDoctor
@@ -38,6 +43,7 @@ router.post(
   "/verify-doctor-otp",
   protect,
   authenticatedApiRateLimiter,
+  otpVerificationRateLimiter,
   authorizeRoles("admin"),
   validateDoctorOtpVerificationInput,
   verifyDoctorOtp

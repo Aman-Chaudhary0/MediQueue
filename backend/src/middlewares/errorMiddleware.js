@@ -12,6 +12,15 @@ const normalizeError = (error) => {
     return error;
   }
 
+  if (error?.name === "MulterError") {
+    return new AppError(
+      error.code === "LIMIT_FILE_SIZE"
+        ? "Uploaded image exceeds the 5 MB limit"
+        : "Invalid image upload",
+      error.code === "LIMIT_FILE_SIZE" ? 413 : 400
+    );
+  }
+
   if (error instanceof mongoose.Error.ValidationError) {
     return new AppError("Validation failed", 400, {
       details: buildValidationDetails(error),
@@ -49,12 +58,15 @@ export const errorHandler = (error, req, res, next) => {
   const statusCode = normalizedError.statusCode || 500;
 
   if (statusCode >= 500) {
-    console.error(`[${new Date().toISOString()}] ${req.method} ${req.originalUrl}`, error);
+    console.error(`[${new Date().toISOString()}] ${req.method} request failed`);
   }
 
   const payload = {
     success: false,
-    message: normalizedError.message,
+    message:
+      process.env.NODE_ENV === "production" && statusCode >= 500
+        ? "Internal server error"
+        : normalizedError.message,
   };
 
   if (normalizedError.details) {

@@ -33,47 +33,60 @@ const DoctorsInfo = () => {
   }, [stats]);
 
   return (
-    <div className="w-full py-8 sm:py-10">
+    <section className="mt-6 sm:mt-8">
+      <div className="mb-4">
+        <h2 className="text-lg font-bold tracking-tight text-gray-900 sm:text-xl">Practice overview</h2>
+        <p className="mt-1 text-sm text-gray-500">A snapshot of activity across MediQueue.</p>
+      </div>
+
       {error ? (
-        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-center text-sm text-red-600">
+        <div role="alert" className="mb-4 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
           {error}
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="flex w-full items-center gap-4 rounded-2xl border border-blue-300 bg-blue-50 p-5 sm:p-6">
-          <Users className="h-12 w-12 shrink-0 rounded-full bg-blue-200 p-1 text-blue-900" />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <article className="glass-card flex min-w-0 items-center gap-4 rounded-3xl p-4 sm:p-5">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+            <Users size={23} />
+          </span>
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-gray-600">Total Patients</p>
-            <p className="text-2xl font-bold">{loading ? "..." : stats?.totalPatients ?? "—"}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Total patients</p>
+            <p className="mt-1 text-2xl font-bold tracking-tight text-gray-900">{loading ? "..." : stats?.totalPatients ?? "--"}</p>
           </div>
-        </div>
+        </article>
 
-        <div className="flex w-full items-center gap-4 rounded-2xl border border-green-300 bg-green-50 p-5 sm:p-6">
-          <BriefcaseMedical className="h-12 w-12 shrink-0 rounded-full bg-green-200 p-1 text-green-900" />
+        <article className="glass-card flex min-w-0 items-center gap-4 rounded-3xl p-4 sm:p-5">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
+            <BriefcaseMedical size={22} />
+          </span>
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-gray-600">Total Doctors</p>
-            <p className="text-2xl font-bold">{loading ? "..." : stats?.totalDoctors ?? "—"}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Total doctors</p>
+            <p className="mt-1 text-2xl font-bold tracking-tight text-gray-900">{loading ? "..." : stats?.totalDoctors ?? "--"}</p>
           </div>
-        </div>
+        </article>
 
-        <div className="flex w-full items-center gap-4 rounded-2xl border border-violet-300 bg-violet-50 p-5 sm:p-6">
-          <Calendar className="h-12 w-12 shrink-0 rounded-full bg-violet-200 p-1 text-violet-900" />
+        <article className="glass-card flex min-w-0 items-center gap-4 rounded-3xl p-4 sm:p-5">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-violet-50 text-violet-700">
+            <Calendar size={22} />
+          </span>
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-gray-600">Appointments Today</p>
-            <p className="text-2xl font-bold">{loading ? "..." : stats?.appointmentsToday ?? "—"}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Appointments today</p>
+            <p className="mt-1 text-2xl font-bold tracking-tight text-gray-900">{loading ? "..." : stats?.appointmentsToday ?? "--"}</p>
           </div>
-        </div>
+        </article>
 
-        <div className="flex w-full items-center gap-4 rounded-2xl border border-orange-300 bg-orange-50 p-5 sm:p-6">
-          <Clock className="h-12 w-12 shrink-0 rounded-full bg-orange-200 p-1 text-orange-900" />
+        <article className="glass-card flex min-w-0 items-center gap-4 rounded-3xl p-4 sm:p-5">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-700">
+            <Clock size={22} />
+          </span>
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-gray-600">Average wait time</p>
-            <p className="text-2xl font-bold">{loading ? "..." : formattedAvgWait}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Average wait time</p>
+            <p className="mt-1 text-2xl font-bold tracking-tight text-gray-900">{loading ? "..." : formattedAvgWait}</p>
           </div>
-        </div>
+        </article>
       </div>
-    </div>
+    </section>
   );
 };
 

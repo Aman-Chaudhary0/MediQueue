@@ -18,6 +18,7 @@ const AddDoctorForm = ({ isOpen, onClose, onSuccess }) => {
   const [success, setSuccess] = useState('')
   const [pendingEmail, setPendingEmail] = useState('')
   const [otpOpen, setOtpOpen] = useState(false)
+  const [developmentOtp, setDevelopmentOtp] = useState('')
   const [otpValue, setOtpValue] = useState('')
   const [otpLoading, setOtpLoading] = useState(false)
   const [otpError, setOtpError] = useState('')
@@ -30,6 +31,7 @@ const AddDoctorForm = ({ isOpen, onClose, onSuccess }) => {
     setTouched({ name: false, email: false, password: false })
     setLoading(false); setError(''); setSuccess('')
     setPendingEmail(''); setOtpOpen(false); setOtpValue('')
+    setDevelopmentOtp('')
     setOtpLoading(false); setOtpError(''); setOtpSuccess('')
     setEmailVerified(false)
   }
@@ -61,9 +63,13 @@ const AddDoctorForm = ({ isOpen, onClose, onSuccess }) => {
     try {
       const response = await authService.registerDoctor(formData.name, formData.email, formData.password)
       if (response.success) {
-        setSuccess('OTP sent to doctor email. Enter it below to complete registration.')
+        const otp = response?.otp ? String(response.otp) : ''
+        setSuccess(otp
+          ? 'Use the development code below to complete registration; email delivery is not required.'
+          : 'OTP sent to doctor email. Enter it below to complete registration.')
         setPendingEmail(response?.pendingDoctor?.email || formData.email)
-        setOtpValue(''); setOtpError(''); setOtpSuccess('')
+        setDevelopmentOtp(otp)
+        setOtpValue(otp); setOtpError(''); setOtpSuccess('')
         setOtpOpen(true)
       }
     } catch (err) {
@@ -188,11 +194,20 @@ const AddDoctorForm = ({ isOpen, onClose, onSuccess }) => {
               <div>
                 <h3 className="text-xl font-bold">Verify Doctor OTP</h3>
                 <p className="mt-1 text-sm text-gray-600">
-                  Enter the OTP sent to <span className="font-semibold">{pendingEmail}</span>
+                  {developmentOtp
+                    ? 'Use the development code below to verify this doctor.'
+                    : <>Enter the OTP sent to <span className="font-semibold">{pendingEmail}</span></>}
                 </p>
               </div>
               <button type="button" onClick={() => { if (!otpLoading) setOtpOpen(false) }} className="text-gray-500 hover:text-gray-800">✕</button>
             </div>
+
+            {developmentOtp && (
+              <div role="status" className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">Development test code</p>
+                <p className="mt-1 font-mono text-xl font-bold tracking-[0.3em] text-amber-950">{developmentOtp}</p>
+              </div>
+            )}
 
             <form className="mt-4 space-y-3" onSubmit={handleVerifyOtp} noValidate>
               {otpError && (

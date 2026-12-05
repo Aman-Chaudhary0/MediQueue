@@ -324,7 +324,7 @@ GMAIL_APP_PASSWORD=your_16_char_app_password
 # App
 PORT=3000
 NODE_ENV=development
-FRONTEND_URL=http://localhost:5173
+FRONTEND_URL=http://localhost:5173,http://127.0.0.1:5173
 ADMIN_EMAIL=admin@yourdomain.com
 ```
 

@@ -7,11 +7,19 @@ import OtpRegistration from "../models/otp.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ConflictError, NotFoundError, ValidationError } from "../utils/errors.js";
 import { hashPassword } from "../utils/password.js";
-import { compareOtp, generateNumericOtp, hashOtp, isValidEmail } from "../utils/otp.js";
+import {
+  generateNumericOtp,
+  hashOtp,
+  isValidEmail,
+  shouldExposeDevelopmentOtp,
+} from "../utils/otp.js";
+import { consumeOtp } from "../utils/otpRegistration.js";
 import { sendMail } from "../utils/email.js";
 
 const getDoctorVerificationUrl = (email) => {
-  const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+  const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:5173")
+    .split(",")[0]
+    .trim();
   return `${frontendUrl.replace(/\/$/, "")}/doctor-email-verification?email=${encodeURIComponent(email)}`;
 };
 
@@ -54,6 +62,7 @@ export const registerDoctor = asyncHandler(async (req, res) => {
         name,
         passwordHash: hashedPassword,
         role: "doctor",
+        failedAttempts: 0,
         expiresAt,
       },
       { upsert: true, new: true }
@@ -80,12 +89,12 @@ export const registerDoctor = asyncHandler(async (req, res) => {
           </p>
         </div>
       `,
-    }).catch((emailError) => {
-      console.error(`Failed to send doctor verification email to ${normalizedEmail}:`, emailError.message);
+    }).catch(() => {
+      console.error("Doctor verification email delivery failed");
       // Log but don't block doctor registration
     });
 
-    res.status(200).json({
+    const registrationResponse = {
       success: true,
       message: "OTP sent successfully. Verify the doctor's email to complete doctor registration.",
       pendingDoctor: {
@@ -94,7 +103,13 @@ export const registerDoctor = asyncHandler(async (req, res) => {
         role: "doctor",
       },
       verificationUrl,
-    });
+    };
+
+    if (shouldExposeDevelopmentOtp()) {
+      registrationResponse.otp = otp;
+    }
+
+    res.status(200).json(registrationResponse);
 });
 
 export const verifyDoctorOtp = asyncHandler(async (req, res) => {
@@ -112,20 +127,11 @@ export const verifyDoctorOtp = asyncHandler(async (req, res) => {
       throw new ConflictError("User already exists");
     }
 
-    const otpRecord = await OtpRegistration.findOne({ email: normalizedEmail });
-
-    if (!otpRecord || otpRecord.role !== "doctor") {
-      throw new ValidationError("OTP not found or expired for this doctor invitation");
-    }
-
-    if (otpRecord.expiresAt.getTime() < Date.now()) {
-      throw new ValidationError("OTP expired. Please send a new verification OTP.");
-    }
-
-    const isOtpValid = compareOtp({ otp, otpHash: otpRecord.otpHash });
-    if (!isOtpValid) {
-      throw new ValidationError("Invalid OTP");
-    }
+    const otpRecord = await consumeOtp({
+      email: normalizedEmail,
+      otp,
+      expectedRole: "doctor",
+    });
 
     const doctorUser = await User.create({
       name: otpRecord.name,
@@ -140,8 +146,6 @@ export const verifyDoctorOtp = asyncHandler(async (req, res) => {
       isAvailable: false,
       verificationStatus: "pending",
     });
-
-    await OtpRegistration.deleteOne({ email: normalizedEmail });
 
     res.status(201).json({
       success: true,
@@ -231,7 +235,7 @@ export const updateDoctorApprovalStatus = asyncHandler(async (req, res) => {
 
 // GET ALL USERS (ADMIN ONLY)
 export const getAllUsers = asyncHandler(async (req, res) => {
-    const users = await User.find().select("-password");
+    const users = await User.find().select("name email role phone hospital profilePic createdAt updatedAt");
 
     res.status(200).json({
       success: true,
@@ -287,7 +291,7 @@ export const getAllDoctors = asyncHandler(async (req, res) => {
 
     // Get paginated results with doctor details
     const doctors = await User.find({ _id: { $in: combinedIds } })
-      .select("-password")
+      .select("name email role phone hospital profilePic createdAt updatedAt")
       .skip(skip)
       .limit(limit)
       .sort({ createdAt: -1 });

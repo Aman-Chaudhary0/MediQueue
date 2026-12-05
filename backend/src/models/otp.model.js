@@ -28,6 +28,12 @@ const otpSchema = new mongoose.Schema(
       required: true,
     },
 
+    failedAttempts: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+
     role: {
       type: String,
       enum: ["admin", "doctor", "patient"],

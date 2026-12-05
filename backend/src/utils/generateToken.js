@@ -1,11 +1,12 @@
+import crypto from "crypto";
 import jwt from "jsonwebtoken";
 
 const ACCESS_TOKEN_EXPIRES_IN = "15m";
 const REFRESH_TOKEN_EXPIRES_IN = "7d";
 
-const generateAccessToken = (userId) => {
+const generateAccessToken = (userId, tokenVersion = 0) => {
   return jwt.sign(
-    { id: userId },
+    { id: userId, tokenVersion },
     process.env.JWT_SECRET,
     {
       expiresIn: ACCESS_TOKEN_EXPIRES_IN,
@@ -15,7 +16,7 @@ const generateAccessToken = (userId) => {
 
 const generateRefreshToken = (userId) => {
   return jwt.sign(
-    { id: userId, type: "refresh" },
+    { id: userId, type: "refresh", jti: crypto.randomBytes(16).toString("hex") },
     process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET,
     {
       expiresIn: REFRESH_TOKEN_EXPIRES_IN,

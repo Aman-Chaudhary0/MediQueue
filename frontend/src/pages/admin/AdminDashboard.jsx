@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState, useRef, useCallback } from "react";
-import { Search } from "lucide-react";
+import { LoaderCircle, Search, Stethoscope } from "lucide-react";
 import AdminDashNav from "../../components/adminComponents/AdminDashNav";
 import DoctorsInfo from "../../components/adminComponents/DoctorsInfo";
 import authService from "../../api/authService";
@@ -17,7 +17,7 @@ const AdminDashboard = () => {
 
   // Fetch doctors with pagination and search
   const fetchDoctors = useCallback(
-    async (pageNum = 1, isSearching = false) => {
+    async (pageNum = 1) => {
       try {
         if (pageNum === 1) {
           setLoadingDoctors(true);
@@ -57,7 +57,7 @@ const AdminDashboard = () => {
     setPage(1);
     setDoctors([]);
     setHasMore(true);
-    fetchDoctors(1, true);
+    fetchDoctors(1);
   }, [searchQuery]);
 
   // Handle search input with debounce
@@ -108,136 +108,134 @@ const AdminDashboard = () => {
   }, [doctors]);
 
   return (
-    <div className="mx-auto max-w-7xl p-4 sm:p-6">
-      <AdminDashNav />
+    <div className="min-h-screen px-3 py-5 sm:px-6 sm:py-8 lg:px-8">
+      <main className="mx-auto max-w-7xl">
+        <AdminDashNav />
+        <DoctorsInfo />
 
-      <DoctorsInfo />
+        <section className="glass-card mt-6 overflow-hidden rounded-3xl sm:mt-8">
+          <div className="flex flex-col gap-4 border-b border-indigo-100/70 bg-white/50 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <div>
+              <span className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-indigo-700">
+                <Stethoscope size={13} /> Directory
+              </span>
+              <h2 className="text-xl font-bold tracking-tight text-gray-900 sm:text-2xl">Doctors</h2>
+              <p className="mt-1 text-sm text-gray-500">Search and review clinician profiles.</p>
+            </div>
 
-      <div className="mt-6 w-full rounded-2xl border border-gray-100 bg-white shadow-sm">
-        <div className="flex flex-col gap-3 border-b border-gray-100 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <h2 className="text-lg font-semibold text-gray-800">Doctors</h2>
-
-          <div className="relative w-full sm:w-auto">
-            <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              placeholder="Search by name or specialty..."
-              value={searchQuery}
-              onChange={handleSearchChange}
-              className="w-full sm:w-64 rounded-lg border border-gray-200 bg-gray-50 py-2 pl-10 pr-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-        </div>
-
-        <div className="p-4 sm:p-6">
-          <div className="hidden grid-cols-5 gap-4 rounded-t-xl bg-gray-50 px-6 py-3 text-left text-sm text-gray-500 lg:grid">
-            <div className="font-medium">Doctor</div>
-            <div className="font-medium">Specialty</div>
-            <div className="font-medium">Department</div>
-            <div className="font-medium">Experience</div>
-            <div className="font-medium">Status</div>
+            <label className="relative block w-full sm:max-w-sm">
+              <span className="sr-only">Search doctors by name or specialty</span>
+              <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                type="search"
+                placeholder="Search name or specialty..."
+                value={searchQuery}
+                onChange={handleSearchChange}
+                className="w-full rounded-xl border border-slate-200 bg-white/80 py-3 pl-10 pr-4 text-sm text-gray-800 shadow-sm transition placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-100"
+              />
+            </label>
           </div>
 
-          {loadingDoctors && rows.length === 0 ? (
-            <div className="rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-600">
-              Loading doctors...
-            </div>
-          ) : errorDoctors ? (
-            <div className="rounded-xl bg-red-50 p-6 text-center text-sm text-red-600">
-              {errorDoctors}
-            </div>
-          ) : rows.length === 0 ? (
-            <div className="rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-600">
-              No doctors found.
-            </div>
-          ) : (
-            <div className="space-y-4 lg:space-y-0">
-              {/* Mobile cards */}
-              <div className="lg:hidden space-y-4">
-                {rows.map((d) => (
-                  <div key={d.id || d.email} className="rounded-2xl border border-gray-100 p-4 shadow-sm">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="font-semibold text-gray-800 truncate">{d.name}</p>
-                        <p className="text-sm text-gray-500 truncate">{d.email}</p>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">
-                        {String(d.status)}
-                      </span>
-                    </div>
-
-                    <div className="mt-3 grid grid-cols-2 gap-2 text-sm text-gray-700">
-                      <div>
-                        <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Specialty</p>
-                        <p>{d.specialization}</p>
-                      </div>
-                      <div>
-                        <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Department</p>
-                        <p>{d.department}</p>
-                      </div>
-                      <div className="col-span-2">
-                        <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Experience</p>
-                        <p>{d.experience}</p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+          <div className="p-4 sm:p-6">
+            {loadingDoctors && rows.length === 0 ? (
+              <div role="status" className="flex items-center justify-center gap-3 rounded-2xl border border-slate-100 bg-white/60 px-4 py-12 text-sm text-gray-600">
+                <LoaderCircle size={19} className="animate-spin text-indigo-600" />
+                Loading doctors...
               </div>
-
-              {/* Desktop rows */}
-              <div className="hidden lg:block">
-                {rows.map((d) => (
-                  <div
-                    key={d.id || d.email}
-                    className="grid grid-cols-5 gap-4 items-center border-b border-gray-100 py-4 px-6"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-semibold text-gray-800 truncate">{d.name}</p>
-                      <p className="text-sm text-gray-500 truncate">{d.email}</p>
-                    </div>
-                    <div className="text-gray-700">{d.specialization}</div>
-                    <div className="text-gray-700">{d.department}</div>
-                    <div className="text-gray-700">{d.experience}</div>
-                    <div>
-                      <span className="inline-flex rounded-full bg-blue-100 px-3 py-1 text-xs font-semibold text-blue-700">
-                        {String(d.status)}
-                      </span>
-                    </div>
-                  </div>
-                ))}
+            ) : errorDoctors ? (
+              <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800">
+                {errorDoctors}
               </div>
-
-              {/* Infinite scroll trigger */}
-              {hasMore && rows.length > 0 && (
-                <div ref={observerTarget} className="py-6 text-center">
-                  {isLoadingMore && (
-                    <div className="text-sm text-gray-600">
-                      <div className="inline-block animate-spin">
-                        <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24">
-                          <circle
-                            className="opacity-25"
-                            cx="12"
-                            cy="12"
-                            r="10"
-                            stroke="currentColor"
-                            strokeWidth="4"
-                          ></circle>
-                          <path
-                            className="opacity-75"
-                            fill="currentColor"
-                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                          ></path>
-                        </svg>
-                      </div>
-                      <span className="ml-2">Loading more...</span>
-                    </div>
-                  )}
+            ) : rows.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-200 bg-white/60 px-4 py-12 text-center">
+                <span className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+                  <Search size={19} />
+                </span>
+                <h3 className="font-semibold text-gray-900">No doctors found</h3>
+                <p className="mt-1 text-sm text-gray-500">Try another name or specialty.</p>
+              </div>
+            ) : (
+              <>
+                <div className="mb-2 hidden grid-cols-5 gap-4 rounded-xl bg-slate-50 px-5 py-3 text-left lg:grid">
+                  <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Doctor</div>
+                  <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Specialty</div>
+                  <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Department</div>
+                  <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Experience</div>
+                  <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Status</div>
                 </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
+
+                <div className="hidden divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-100 bg-white/60 lg:block">
+                  {rows.map((d) => (
+                    <div key={d.id || d.email} className="grid grid-cols-5 items-center gap-4 px-5 py-4 transition hover:bg-indigo-50/30">
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-gray-900">{d.name}</p>
+                        <p className="truncate text-sm text-gray-500">{d.email}</p>
+                      </div>
+                      <div className="truncate text-sm text-gray-700">{d.specialization}</div>
+                      <div className="truncate text-sm text-gray-700">{d.department}</div>
+                      <div className="text-sm text-gray-700">{d.experience}</div>
+                      <div>
+                        <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${
+                          String(d.status).toLowerCase() === "active"
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            : "border-slate-200 bg-slate-50 text-slate-600"
+                        }`}>
+                          {String(d.status)}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="space-y-3 lg:hidden">
+                  {rows.map((d) => (
+                    <article key={d.id || d.email} className="rounded-2xl border border-slate-100 bg-white/70 p-4 shadow-sm">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className="truncate font-semibold text-gray-900">{d.name}</h3>
+                          <p className="mt-0.5 truncate text-sm text-gray-500">{d.email}</p>
+                        </div>
+                        <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                          String(d.status).toLowerCase() === "active"
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            : "border-slate-200 bg-slate-50 text-slate-600"
+                        }`}>
+                          {String(d.status)}
+                        </span>
+                      </div>
+                      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-slate-100 pt-3 text-sm">
+                        <div>
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Specialty</p>
+                          <p className="mt-0.5 text-gray-800">{d.specialization}</p>
+                        </div>
+                        <div>
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Department</p>
+                          <p className="mt-0.5 text-gray-800">{d.department}</p>
+                        </div>
+                        <div className="col-span-2">
+                          <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Experience</p>
+                          <p className="mt-0.5 text-gray-800">{d.experience}</p>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+
+                {hasMore && rows.length > 0 && (
+                  <div ref={observerTarget} className="py-5 text-center" aria-live="polite">
+                    {isLoadingMore && (
+                      <span className="inline-flex items-center gap-2 text-sm font-medium text-gray-600">
+                        <LoaderCircle size={17} className="animate-spin text-indigo-600" />
+                        Loading more doctors...
+                      </span>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </section>
+      </main>
     </div>
   );
 };

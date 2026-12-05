@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from 'react'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Check, Info, Stethoscope } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import DoctorSelection from '../../components/patientComponents/DoctorSelection';
 import ChooseDate from '../../components/patientComponents/ChooseDate';
@@ -16,6 +16,15 @@ const BookAppointment = () => {
     const [selectedSlot, setSelectedSlot] = useState(null)
     const [slotsLoading, setSlotsLoading] = useState(false)
     const [slotsError, setSlotsError] = useState('')
+
+    const steps = [
+        { number: 1, label: 'Choose doctor', complete: Boolean(selectedDoctor) },
+        { number: 2, label: 'Pick a date', complete: Boolean(selectedDoctor) },
+        { number: 3, label: 'Choose a time', complete: Boolean(selectedSlot) },
+        { number: 4, label: 'Review & confirm', complete: false },
+    ]
+
+    const activeStep = !selectedDoctor ? 1 : selectedSlot ? 4 : 2
 
     useEffect(() => {
         const fetchAvailableSlots = async () => {
@@ -54,89 +63,93 @@ const BookAppointment = () => {
 // ==========================================================================================================================================================================
 
     return (
-        <div className='mx-auto max-w-7xl p-3 sm:p-6'>
-            {/* Back Button */}
-            <div className='mb-4 flex items-center gap-2'>
+        <div className='mx-auto min-h-screen max-w-7xl px-3 py-5 sm:px-6 sm:py-8 lg:px-8'>
+            <header className="mb-6 sm:mb-8">
                 <button
+                    type="button"
                     onClick={() => navigate(-1)}
-                    className='flex items-center gap-2 text-blue-600 hover:text-blue-700 transition-colors'
+                    className='mb-5 inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-white/70 px-4 py-2 text-sm font-semibold text-indigo-700 shadow-sm transition hover:-translate-x-0.5 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600'
                 >
                     <ArrowLeft size={20} />
-                    <span className='text-sm font-medium'>Back to Dashboard</span>
+                    <span>Back</span>
                 </button>
-            </div>
 
-            {/* ================ = Book Appointment Page ================ */}
-            <h1 className='text-2xl sm:text-3xl font-bold mb-3 sm:mb-4'>Book an Appointment</h1>
-            <p className='text-xs sm:text-sm italic mb-4 sm:mb-6'>Select a doctor and schedule your appointment</p>
-
-
-            {/* =============================== Stepper ============================== */}
-            <div className='flex flex-wrap items-center gap-2 sm:gap-4 mb-6 sm:mb-8 justify-center text-xs sm:text-sm'>
-                <div className='flex items-center gap-1 sm:gap-2'>
-                    <div className='w-6 sm:w-8 h-6 sm:h-8 rounded-full bg-gray-200 text-black flex items-center justify-center text-xs sm:text-sm'>1</div>
-                    <p className='hidden sm:inline text-xs sm:text-sm'>Select Doctor</p>
-                    <p className='sm:hidden text-xs'>Doctor</p>
+                <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-indigo-50 px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-indigo-700">
+                    <Stethoscope size={14} /> Patient care
                 </div>
-                <hr className='bg-gray-500 w-2 sm:w-4 h-0.5' />
+                <h1 className='text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl'>Book an appointment</h1>
+                <p className='mt-2 max-w-2xl text-sm leading-6 text-gray-600 sm:text-base'>Choose a doctor, date, and available time that works for you.</p>
+            </header>
 
-                <div className='flex items-center gap-1 sm:gap-2'>
-                    <div className='w-6 sm:w-8 h-6 sm:h-8 rounded-full bg-gray-200 text-black flex items-center justify-center text-xs sm:text-sm'>2</div>
-                    <p className='hidden sm:inline text-xs sm:text-sm'>Choose Date</p>
-                    <p className='sm:hidden text-xs'>Date</p>
-                </div>
-                <hr className='bg-gray-500 w-2 sm:w-4 h-0.5' />
+            <nav aria-label="Appointment booking steps" className="glass-card mb-6 rounded-2xl p-3 sm:mb-8 sm:p-4">
+                <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+                    {steps.map((step) => {
+                        const isCurrent = step.number === activeStep ||
+                            (step.number === 3 && Boolean(selectedDoctor) && !selectedSlot)
+                        const isComplete = step.complete && !isCurrent
 
-                <div className='flex items-center gap-1 sm:gap-2'>
-                    <div className='w-6 sm:w-8 h-6 sm:h-8 rounded-full bg-gray-200 text-black flex items-center justify-center text-xs sm:text-sm'>3</div>
-                    <p className='hidden sm:inline text-xs sm:text-sm'>Select Time</p>
-                    <p className='sm:hidden text-xs'>Time</p>
-                </div>
-                <hr className='bg-gray-500 w-2 sm:w-4 h-0.5' />
-
-                <div className='flex items-center gap-1 sm:gap-2'>
-                    <div className='w-6 sm:w-8 h-6 sm:h-8 rounded-full bg-gray-200 text-black flex items-center justify-center text-xs sm:text-sm'>4</div>
-                    <p className='hidden sm:inline text-xs sm:text-sm'>Confirm Details</p>
-                    <p className='sm:hidden text-xs'>Confirm</p>
-                </div>
-
-            </div>
-
-
+                        return (
+                            <li key={step.number} aria-current={isCurrent ? 'step' : undefined} className="flex min-w-0 items-center gap-2.5 rounded-xl px-2 py-2 sm:px-3">
+                                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                                    isComplete
+                                        ? 'bg-emerald-100 text-emerald-700'
+                                        : isCurrent
+                                            ? 'bg-indigo-600 text-white shadow-md shadow-indigo-200'
+                                            : 'bg-slate-100 text-slate-500'
+                                }`}>
+                                    {isComplete ? <Check size={16} /> : step.number}
+                                </span>
+                                <span className={`truncate text-xs font-semibold sm:text-sm ${
+                                    isCurrent || isComplete ? 'text-gray-900' : 'text-gray-500'
+                                }`}>{step.label}</span>
+                            </li>
+                        )
+                    })}
+                </ol>
+            </nav>
 
             <DoctorSelection
                 selectedDoctorId={selectedDoctor?._id}
                 onSelectDoctor={setSelectedDoctor}
             />
 
-            <ChooseDate
-                selectedDate={selectedDate}
-                onChangeDate={setSelectedDate}
-                selectedDoctor={selectedDoctor}
-                availableSlotsCount={availableSlots.length}
-            />
+            <div className="grid gap-0 xl:grid-cols-[minmax(0,1.35fr)_minmax(20rem,0.75fr)] xl:items-start xl:gap-6">
+                <div className="min-w-0">
+                    <ChooseDate
+                        selectedDate={selectedDate}
+                        onChangeDate={setSelectedDate}
+                        selectedDoctor={selectedDoctor}
+                        availableSlotsCount={availableSlots.length}
+                    />
 
-            <ChooseTimeSlot
-                selectedDoctor={selectedDoctor}
-                selectedSlot={selectedSlot}
-                availableSlots={availableSlots}
-                loading={slotsLoading}
-                error={slotsError}
-                onSelectSlot={setSelectedSlot}
-            />
+                    <ChooseTimeSlot
+                        selectedDoctor={selectedDoctor}
+                        selectedSlot={selectedSlot}
+                        availableSlots={availableSlots}
+                        loading={slotsLoading}
+                        error={slotsError}
+                        onSelectSlot={setSelectedSlot}
+                    />
+                </div>
 
-            <AppointmentSummary
-                selectedDoctor={selectedDoctor}
-                selectedDate={selectedDate}
-                selectedSlot={selectedSlot}
-            />
-
-            {/* ========================= IMPORTANT NOTICE ==============================   */}
-
-            <div className='mt-8 rounded-lg bg-yellow-100 p-4'>
-                <h3 className='text-lg font-semibold mb-2 text-yellow-800'>Important Notice</h3>
-                <p className='text-sm text-yellow-700'>Please arrive 15 minutes before your scheduled appointment time to complete any necessary paperwork and ensure a smooth check-in process. Thank you for choosing our healthcare services!</p>
+                <div className="min-w-0 xl:sticky xl:top-6">
+                    <AppointmentSummary
+                        selectedDoctor={selectedDoctor}
+                        selectedDate={selectedDate}
+                        selectedSlot={selectedSlot}
+                    />
+                </div>
             </div>
+
+            <aside className='mb-8 flex items-start gap-3 rounded-2xl border border-amber-200/80 bg-amber-50/80 p-4 sm:p-5'>
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                    <Info size={20} />
+                </div>
+                <div>
+                    <h2 className='text-sm font-bold text-amber-900'>A quick note before your visit</h2>
+                    <p className='mt-1 text-sm leading-6 text-amber-800'>Please arrive 15 minutes before your scheduled appointment to complete check-in. Bring any relevant medical records with you.</p>
+                </div>
+            </aside>
         </div>
     )
 }

@@ -1,4 +1,3 @@
-import { getStoredAccessToken } from "./tokenStorage.js";
 import { refreshAccessToken } from "./axiosConfig.js";
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || "http://localhost:3000").replace(/\/api\/?$/, "");
@@ -19,12 +18,7 @@ export const fetchWithAuth = async (input, init = {}) => {
     : `${API_BASE_URL}${input}`;
 
   const attemptRequest = async () => {
-    const token = getStoredAccessToken();
     const headers = new Headers(init.headers || {});
-
-    if (token && !headers.has("Authorization")) {
-      headers.set("Authorization", `Bearer ${token}`);
-    }
 
     return fetch(url, {
       ...init,

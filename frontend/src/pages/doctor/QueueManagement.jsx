@@ -30,7 +30,8 @@ const QueueManagement = () => {
     }, [])
 
     useEffect(() => {
-        fetchTodaySchedule()
+        const timer = setTimeout(() => fetchTodaySchedule(), 0)
+        return () => clearTimeout(timer)
     }, [fetchTodaySchedule])
 
     const todayAppointments = useMemo(() => {
@@ -85,6 +86,11 @@ const QueueManagement = () => {
             hospital: currentAppointment?.doctor?.hospital || 'Hospital not added',
             consultationFee: currentAppointment?.doctor?.consultationFee ?? 0,
             profilePic: currentAppointment?.patient?.profilepic || '',
+            medicalHistory: currentAppointment?.patient?.medicalHistory || '',
+            allergies: currentAppointment?.patient?.allergies || '',
+            currentMedications: currentAppointment?.patient?.currentMedications || '',
+            emergencyContact: currentAppointment?.patient?.emergencyContact || null,
+            insuranceDetails: currentAppointment?.patient?.insuranceDetails || null,
         }
     }, [currentAppointment])
 
@@ -184,102 +190,92 @@ const QueueManagement = () => {
 // ==========================================================================================================================================================================
 
     return (
-        <div className='mx-auto max-w-7xl p-4 sm:p-6'>
-            {/* Back Button */}
-            <div className='mb-4 flex items-center gap-2'>
-                <button
-                    type='button'
-                    onClick={() => window.location.assign('/doctor/dashboard')}
-                    className='flex items-center gap-2 text-blue-600 hover:text-blue-700 transition-colors'
-                >
-                    <span aria-hidden>←</span>
-                    <span className='text-sm font-medium'>Back to Dashboard</span>
-                </button>
-            </div>
+        <main className="min-h-screen bg-slate-50">
+            <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+                <QueueManageNav />
+                <DocAppointmentsInfo />
 
-            <QueueManageNav />
+                <CurrentPatient
+                    patient={currentPatient}
+                    nextPatient={upcomingQueue[0] || null}
+                    loading={loading}
+                    error={error}
+                    actionLoading={actionLoading}
+                    actionError={actionError}
+                    onRetry={fetchTodaySchedule}
+                    onMarkCompleted={handleMarkCompleted}
+                    onNextPatient={handleNextPatient}
+                    onSkipPatient={handleSkipPatient}
+                    onMarkNoShow={handleMarkNoShow}
+                />
 
-            <DocAppointmentsInfo />
+                <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+                    <div className="flex flex-col gap-4 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+                        <div>
+                            <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-600">What’s next</p>
+                            <h2 className="mt-1 text-lg font-bold text-slate-950">Waiting queue</h2>
+                            <p className="mt-1 text-sm text-slate-500">Patients waiting for their appointment today.</p>
+                        </div>
 
-
-            <CurrentPatient
-                patient={currentPatient}
-                nextPatient={upcomingQueue[0] || null}
-                loading={loading}
-                error={error}
-                actionLoading={actionLoading}
-                actionError={actionError}
-                onMarkCompleted={handleMarkCompleted}
-                onNextPatient={handleNextPatient}
-                onSkipPatient={handleSkipPatient}
-                onMarkNoShow={handleMarkNoShow}
-            />
-
-            <div className="bg-white shadow-lg rounded-2xl p-6 w-full">
-                <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <h2 className="text-blue-600 font-semibold">UPCOMING QUEUE</h2>
-
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                        <span className="text-gray-500 text-sm flex items-center gap-1">
-                            <Users size={16} /> {upcomingQueue.length} Patients Waiting
-                        </span>
-
-                        <button
-                            type="button"
-                            onClick={fetchTodaySchedule}
-                            className="flex w-full items-center justify-center gap-1 rounded-lg border px-3 py-2 text-blue-600 hover:bg-blue-50 sm:w-auto sm:py-1"
-                        >
-                            <RefreshCw size={16} /> Refresh
-                        </button>
+                        <div className="flex items-center gap-3">
+                            <span className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3.5 py-2 text-sm font-semibold text-amber-800">
+                                <Users size={16} />
+                                {upcomingQueue.length} waiting
+                            </span>
+                            <button
+                                type="button"
+                                onClick={fetchTodaySchedule}
+                                disabled={loading}
+                                className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+                                Refresh
+                            </button>
+                        </div>
                     </div>
-                </div>
 
-                <div className="hidden grid-cols-4 pb-2 text-sm font-medium text-gray-500 md:grid">
-                    <span>Token No.</span>
-                    <span>Patient Name</span>
-                    <span>Time</span>
-                    <span>Status</span>
-                </div>
-
-                <div className="space-y-2">
-                    {loading ? (
-                        <div className='rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-600'>
-                            Loading queue...
+                    <div className="p-4 sm:p-6">
+                        <div className="mb-2 hidden grid-cols-4 gap-4 border-b border-slate-100 px-4 pb-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400 md:grid">
+                            <span>Token</span>
+                            <span>Patient</span>
+                            <span>Time</span>
+                            <span>Status</span>
                         </div>
-                    ) : error ? (
-                        <div className='rounded-xl bg-red-50 p-6 text-center text-sm text-red-600'>
-                            {error}
-                        </div>
-                    ) : upcomingQueue.length === 0 ? (
-                        <div className='rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-600'>
-                            No more patients waiting in the queue.
-                        </div>
-                    ) : (
-                        upcomingQueue.map((patient) => (
-                            <UpcomingQueue key={patient.id} patient={patient} />
-                        ))
-                    )}
-                </div>
 
-                <div className="flex justify-between items-center mt-6">
-                    <button className="text-blue-600 text-sm hover:underline">
-                        View All Patients
-                    </button>
-                </div>
-            </div>
-
-            <div className="mt-6 flex w-full flex-col gap-4 rounded-xl border border-blue-100 bg-blue-50 px-4 py-4 sm:px-6">
-                <div className="flex items-start gap-3">
-                    <div className="bg-blue-100 p-2 rounded-full">
-                        <Info className="text-blue-600 w-5 h-5" />
+                        <div className="space-y-2">
+                            {loading ? (
+                                <div className="flex min-h-32 items-center justify-center rounded-2xl bg-slate-50 text-sm text-slate-500">
+                                    Loading queue…
+                                </div>
+                            ) : error ? (
+                                <div className="rounded-2xl bg-slate-50 p-5 text-center text-sm text-slate-500">
+                                    Queue is unavailable. Use the retry button above to load it again.
+                                </div>
+                            ) : upcomingQueue.length === 0 ? (
+                                <div className="flex min-h-36 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 px-5 text-center">
+                                    <p className="font-semibold text-slate-800">No patients waiting</p>
+                                    <p className="mt-1 text-sm text-slate-500">The waiting queue is clear for now.</p>
+                                </div>
+                            ) : (
+                                upcomingQueue.map((patient) => (
+                                    <UpcomingQueue key={patient.id} patient={patient} />
+                                ))
+                            )}
+                        </div>
                     </div>
-                    <p className="text-sm text-gray-700">
-                        <span className="font-semibold text-blue-700">Tips:</span>{' '}
-                        Use <span className="font-medium">Next Patient</span> to move the queue forward after consultation, or use Skip Patient to send the current patient back into the waiting queue.
+                </section>
+
+                <aside className="flex items-start gap-3 rounded-2xl border border-sky-100 bg-sky-50/70 p-4 sm:p-5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-sky-600 shadow-sm">
+                        <Info size={18} />
+                    </span>
+                    <p className="pt-1 text-sm leading-6 text-slate-600">
+                        <span className="font-semibold text-sky-900">Queue tip: </span>
+                        Use <span className="font-semibold">Next patient</span> after a consultation to complete the current visit and call the next person. Skip or no-show actions update the queue immediately.
                     </p>
-                </div>
+                </aside>
             </div>
-        </div>
+        </main>
     )
 }
 

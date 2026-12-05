@@ -5,7 +5,7 @@ import LiveQueueStatus from '../../components/patientComponents/LiveQueueStatus'
 import QuickOptions from '../../components/patientComponents/QuickOptions';
 import DashAppointmentSummary from '../../components/patientComponents/DashAppointmentSummary';
 import DashRecentAppointments from '../../components/patientComponents/DashRecentAppointments';
-import { Loader } from 'lucide-react';
+import { CalendarDays, Loader } from 'lucide-react';
 import authService from '../../api/authService';
 
 
@@ -181,7 +181,8 @@ const Dashboard = () => {
     return (
 
         // ============================= DASHBOARD ================================ 
-        <div className='p-3 sm:p-6 m-1 sm:m-2'>
+        <div className='min-h-screen px-3 py-5 sm:px-6 sm:py-8 lg:px-8'>
+          <main className='mx-auto max-w-7xl'>
             <PatientNav />
             <UpcomingAppointment
                 appointment={nearestPendingUpcomingAppointment}
@@ -205,33 +206,48 @@ const Dashboard = () => {
             {/* ================= RECENT APPOINTMENTS =============================== */}
 
 
-            <div className="p-3 sm:p-6 bg-white rounded-2xl shadow-md">
-                <h2 className="text-lg sm:text-xl font-semibold mb-4">Recent Appointments</h2>
+            <section className="glass-card mb-6 overflow-hidden rounded-3xl p-4 sm:mb-8 sm:p-6 lg:p-8">
+                <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <h2 className="text-lg font-bold tracking-tight text-gray-900 sm:text-xl">Recent appointments</h2>
+                        <p className="mt-1 text-sm text-gray-500">A quick look at your visits and appointment status.</p>
+                    </div>
+                    {!loading && !error && formattedAppointments.length > 0 && (
+                        <span className="inline-flex w-fit items-center rounded-full border border-indigo-100 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+                            {formattedAppointments.length} {formattedAppointments.length === 1 ? 'appointment' : 'appointments'}
+                        </span>
+                    )}
+                </div>
 
-                <div className="overflow-x-auto" ref={tableScrollRef}>
+                <div className="overflow-x-auto rounded-2xl border border-slate-100 bg-white/70" ref={tableScrollRef}>
                     {loading ? (
-                        <div className='rounded-lg bg-gray-50 p-6 text-center text-sm text-gray-600'>
-                            Loading appointments...
+                        <div className='flex items-center justify-center gap-3 p-8 text-sm text-gray-600'>
+                            <Loader className='h-5 w-5 animate-spin text-indigo-600' />
+                            Loading appointments…
                         </div>
                     ) : error ? (
-                        <div className='rounded-lg bg-red-50 p-6 text-center text-sm text-red-600'>
+                        <div role="alert" className='m-4 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700'>
                             {error}
                         </div>
                     ) : formattedAppointments.length === 0 ? (
-                        <div className='rounded-lg bg-gray-50 p-6 text-center text-sm text-gray-600'>
-                            No appointments found.
+                        <div className='px-5 py-12 text-center'>
+                            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+                                <CalendarDays size={22} />
+                            </div>
+                            <p className="text-sm font-semibold text-gray-800">No appointments yet</p>
+                            <p className="mt-1 text-sm text-gray-500">Your booked visits will appear here.</p>
                         </div>
                     ) : (
                         <>
-                            <table className="w-full text-left border-collapse text-sm">
-                                <thead>
-                                    <tr className="bg-gray-100 text-gray-600 text-xs sm:text-sm">
-                                        <th className="p-2 sm:p-3">Doctor</th>
-                                        <th className="p-2 sm:p-3 hidden sm:table-cell">Specialization</th>
-                                        <th className="p-2 sm:p-3 hidden md:table-cell">Date & Time</th>
-                                        <th className="p-2 sm:p-3">Token No.</th>
-                                        <th className="p-2 sm:p-3">Status</th>
-                                        <th className="p-2 sm:p-3">Action</th>
+                            <table className="w-full min-w-[620px] border-collapse text-left text-sm">
+                                <thead className="bg-slate-50/90">
+                                    <tr className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                                        <th scope="col" className="px-4 py-3">Doctor</th>
+                                        <th scope="col" className="hidden px-4 py-3 sm:table-cell">Specialization</th>
+                                        <th scope="col" className="hidden px-4 py-3 md:table-cell">Date &amp; time</th>
+                                        <th scope="col" className="px-4 py-3">Token</th>
+                                        <th scope="col" className="px-4 py-3">Status</th>
+                                        <th scope="col" className="px-4 py-3">Details</th>
                                     </tr>
                                 </thead>
 
@@ -243,17 +259,19 @@ const Dashboard = () => {
                             </table>
                             
                             {isLoadingMore && (
-                                <div className='flex justify-center py-4'>
-                                    <Loader className='h-5 w-5 animate-spin text-blue-600' />
+                                <div role="status" className='flex items-center justify-center gap-2 py-4 text-sm text-gray-500'>
+                                    <Loader className='h-5 w-5 animate-spin text-indigo-600' />
+                                    Loading more appointments…
                                 </div>
                             )}
                         </>
                     )}
                 </div>
-            </div>
+            </section>
 
 
 
+          </main>
         </div>
 
 

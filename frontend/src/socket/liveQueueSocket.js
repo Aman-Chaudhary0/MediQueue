@@ -1,6 +1,6 @@
-export const createLiveQueueSocket = ({ token = "", onTick, onError } = {}) => {
+export const createLiveQueueSocket = ({ onTick, onError } = {}) => {
   const proto = window.location.protocol === "https:" ? "wss://" : "ws://";
-  const wsUrl = `${proto}${window.location.host}/ws?token=${encodeURIComponent(token)}`;
+  const wsUrl = `${proto}${window.location.host}/ws`;
   const ws = new WebSocket(wsUrl);
 
   ws.onopen = () => {

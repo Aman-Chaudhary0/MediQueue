@@ -25,15 +25,9 @@ export async function sendMail({ to, subject, text, html }) {
       }
     );
 
-    console.log("✅ Email sent successfully");
-    console.log(response.data);
-
     return response.data;
   } catch (error) {
-    console.error(
-      "❌ Brevo API Error:",
-      error.response?.data || error.message
-    );
+    console.error("Brevo email request failed with status", error.response?.status || "unknown");
     throw error;
   }
 }

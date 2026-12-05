@@ -1,9 +1,9 @@
 // Patient profile update + create/get
 import Patient from "../models/patient.model.js";
 import User from "../models/user.model.js";
-import imagekit from "../config/imagekit.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { InternalServerError, NotFoundError } from "../utils/errors.js";
+import { ForbiddenError, NotFoundError } from "../utils/errors.js";
+import { uploadImageToImageKit } from "../utils/uploadImage.js";
 
 
 // GET LOGGED IN PATIENT PROFILE
@@ -79,13 +79,20 @@ export const getPatients = asyncHandler(async (req, res) => {
 
 // GET SINGLE PATIENT
 export const getPatient = asyncHandler(async (req, res) => {
-    const patient = await Patient.findById(
-      req.params.id
-    ).populate("user", "name email");
+    const patient = await Patient.findById(req.params.id);
 
     if (!patient) {
       throw new NotFoundError("Patient not found");
     }
+
+    if (
+      req.user.role !== "admin" &&
+      String(patient.user) !== String(req.user._id)
+    ) {
+      throw new ForbiddenError("You can only view your own patient profile");
+    }
+
+    await patient.populate("user", "name email");
 
     res.status(200).json({
       success: true,
@@ -118,19 +125,7 @@ export const updatePatient = asyncHandler(async (req, res) => {
 
     // Update profile pic if a file is provided
     if (req.file) {
-      if (!imagekit || typeof imagekit.upload !== "function") {
-        throw new InternalServerError(
-          "ImageKit is not configured. Please set IMAGEKIT_PUBLIC_KEY, IMAGEKIT_PRIVATE_KEY, IMAGEKIT_URL_ENDPOINT in backend/.env"
-        );
-      }
-
-      const response = await imagekit.upload({
-        file: req.file.buffer,
-        fileName: req.file.originalname,
-        folder: "/mediqueue",
-      });
-
-      patientUpdates.profilepic = response.url;
+      patientUpdates.profilepic = await uploadImageToImageKit(req.file);
     }
 
     // Update related user (fullname -> user.name)
@@ -161,13 +156,20 @@ export const updatePatient = asyncHandler(async (req, res) => {
 
 // DELETE PATIENT
 export const deletePatient = asyncHandler(async (req, res) => {
-    const patient = await Patient.findByIdAndDelete(
-      req.params.id
-    );
+    const patient = await Patient.findById(req.params.id);
 
     if (!patient) {
       throw new NotFoundError("Patient not found");
     }
+
+    if (
+      req.user.role !== "admin" &&
+      String(patient.user) !== String(req.user._id)
+    ) {
+      throw new ForbiddenError("You can only delete your own patient profile");
+    }
+
+    await patient.deleteOne();
 
     res.status(200).json({
       success: true,

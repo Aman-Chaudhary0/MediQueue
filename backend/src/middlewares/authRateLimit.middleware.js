@@ -8,9 +8,26 @@ const buildJsonHandler = (message) => ({
 export const loginRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 5,
+  skip: () => process.env.NODE_ENV === "development",
   standardHeaders: true,
   legacyHeaders: false,
   message: buildJsonHandler("Too many login attempts from this IP. Please try again in 15 minutes."),
+});
+
+export const otpRequestRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: buildJsonHandler("Too many verification code requests. Please try again later."),
+});
+
+export const otpVerificationRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: buildJsonHandler("Too many verification attempts. Please try again later."),
 });
 
 export const passwordResetRateLimiter = rateLimit({

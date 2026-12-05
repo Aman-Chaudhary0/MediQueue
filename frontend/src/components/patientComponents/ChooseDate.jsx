@@ -9,51 +9,56 @@ const ChooseDate = ({ selectedDate, onChangeDate, selectedDoctor, availableSlots
 // ==========================================================================================================================================================================
 
     return (
-        <div className='mb-6 sm:mb-8 rounded-2xl border-t border-gray-300 p-4 shadow-2xl sm:p-8'>
-            <div className='w-full'>
-                <h2 className='text-lg sm:text-2xl font-semibold mb-4'>2. Choose Date & Time</h2>
-                <div className='flex flex-col gap-4 xl:flex-row xl:items-start'>
-
-                    {/* =============================== DATE PICKER ==============================  */}
-                    <div className='w-full overflow-x-auto rounded-xl bg-white p-2 shadow-sm sm:w-auto sm:p-4'>
-                        <DatePicker
-                            className='w-full'
-                            selected={selectedDate}
-                            onChange={(date) => onChangeDate?.(date)}
-                            minDate={new Date()}
-                            inline
-                        />
-                    </div>
-
-                    {/* =================== AVAILABLE SLOTS ============================== */}
-                    <div className='grid w-full gap-3 sm:gap-4 sm:grid-cols-2 xl:max-w-sm xl:grid-cols-1'>
-                        <div className='flex min-h-20 items-center gap-3 rounded-lg bg-green-100 p-3 sm:p-4'>
-                            <CalendarCheck className='w-8 sm:w-12 h-8 sm:h-12 text-green-600 shrink-0' />
-                            <div>
-                                <h3 className='text-sm sm:text-lg font-semibold text-green-600 wrap-break-words'>{selectedDate.toDateString()}</h3>
-                                <p className='text-xs sm:text-sm italic'>Selected Date</p>
-                            </div>
-                        </div>
-
-
-                        <div className='flex min-h-20 items-center gap-3 rounded-lg bg-orange-100 p-3 sm:p-4'>
-                            <Clock className='w-8 sm:w-12 h-8 sm:h-12 text-orange-600 shrink-0' />
-                            <div>
-                                <h3 className='text-sm sm:text-lg font-semibold text-orange-600'>Available Slots</h3>
-                                <p className='text-xs sm:text-sm italic'>
-                                  {selectedDoctor
-                                    ? `${availableSlotsCount} Slots Available`
-                                    : 'Select a doctor first'}
-                                </p>
-                            </div>
-                        </div>
-
-                    </div>
+        <section className='glass-card mb-6 rounded-3xl p-4 sm:mb-8 sm:p-6 lg:p-8'>
+            <div className="mb-5">
+                <div className="mb-2 inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-indigo-600">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-100 text-[11px]">02</span>
+                    Choose a date
                 </div>
-
+                <h2 className='text-xl font-bold tracking-tight text-gray-900 sm:text-2xl'>When would you like to visit?</h2>
+                <p className="mt-1 text-sm text-gray-500">Pick an available date to see open appointment times.</p>
             </div>
 
-        </div>
+            <div className='grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(14rem,0.8fr)] lg:items-start'>
+                <div className='min-w-0 overflow-x-auto rounded-2xl border border-slate-100 bg-white p-2 shadow-sm sm:p-4'>
+                    <DatePicker
+                        className='w-full'
+                        selected={selectedDate}
+                        onChange={(date) => onChangeDate?.(date)}
+                        minDate={new Date()}
+                        inline
+                    />
+                </div>
+
+                <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-1'>
+                    <div className='flex min-h-24 items-center gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/75 p-4'>
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-indigo-600 shadow-sm">
+                            <CalendarCheck size={21} />
+                        </div>
+                        <div className="min-w-0">
+                            <p className='text-[10px] font-semibold uppercase tracking-wide text-indigo-600'>Selected date</p>
+                            <h3 className='mt-1 truncate text-sm font-bold text-gray-900 sm:text-base'>
+                                {selectedDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
+                            </h3>
+                        </div>
+                    </div>
+
+                    <div className='flex min-h-24 items-center gap-3 rounded-2xl border border-cyan-100 bg-cyan-50/75 p-4'>
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-cyan-700 shadow-sm">
+                            <Clock size={21} />
+                        </div>
+                        <div>
+                            <p className='text-[10px] font-semibold uppercase tracking-wide text-cyan-700'>Available slots</p>
+                            <h3 className='mt-1 text-sm font-bold text-gray-900 sm:text-base'>
+                                {selectedDoctor
+                                    ? `${availableSlotsCount} ${availableSlotsCount === 1 ? 'slot' : 'slots'}`
+                                    : 'Select a doctor first'}
+                            </h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
     )
 }
 

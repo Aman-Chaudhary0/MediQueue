@@ -18,6 +18,30 @@ const EXCLUDED_SLOT_START_TIMES = new Set(["11:00 AM", "2:00 PM"]);
 // Refund is applicable when cancelled >= this many hours before appointment
 const REFUND_CUTOFF_HOURS = 24;
 
+const assertAppointmentAccess = async (appointment, user) => {
+  if (user.role === "admin") return;
+
+  if (user.role === "patient") {
+    const patient = await Patient.findOne({ user: user._id }).select("_id");
+    const appointmentPatientId = String(appointment.patient?._id || appointment.patient);
+    if (!patient || String(patient._id) !== appointmentPatientId) {
+      throw new ForbiddenError("You can only access your own appointments");
+    }
+    return;
+  }
+
+  if (user.role === "doctor") {
+    const doctor = await Doctor.findOne({ user: user._id }).select("_id");
+    const appointmentDoctorId = String(appointment.doctor?._id || appointment.doctor);
+    if (!doctor || String(doctor._id) !== appointmentDoctorId) {
+      throw new ForbiddenError("You can only access appointments assigned to you");
+    }
+    return;
+  }
+
+  throw new ForbiddenError("You are not allowed to access this appointment");
+};
+
 const padTime = (value) => String(value).padStart(2, "0");
 
 const formatMinutesToTime = (totalMinutes) => {
@@ -393,6 +417,8 @@ export const getAppointmentDetails = asyncHandler(async (req, res) => {
 
   if (!appointment) throw new NotFoundError("Appointment not found");
 
+  await assertAppointmentAccess(appointment, req.user);
+
   res.status(200).json({ success: true, appointment });
 });
 
@@ -407,6 +433,8 @@ export const cancelAppointment = asyncHandler(async (req, res) => {
   ]);
 
   if (!appointment) throw new NotFoundError("Appointment not found");
+  await assertAppointmentAccess(appointment, req.user);
+
   if (["cancelled", "completed", "no-show"].includes(appointment.status)) {
     throw new ValidationError(`Appointment is already ${appointment.status}`);
   }
@@ -560,6 +588,7 @@ export const rescheduleAppointment = asyncHandler(async (req, res) => {
 export const markNoShow = asyncHandler(async (req, res) => {
   const appointment = await Appointment.findById(req.params.appointmentId);
   if (!appointment) throw new NotFoundError("Appointment not found");
+  await assertAppointmentAccess(appointment, req.user);
 
   if (!["pending", "confirmed"].includes(appointment.status)) {
     throw new ValidationError("Only pending or confirmed appointments can be marked as no-show");
@@ -663,13 +692,13 @@ export const updateAppointmentStatus = asyncHandler(async (req, res) => {
     throw new ValidationError("Invalid status");
   }
 
-  const appointment = await Appointment.findByIdAndUpdate(
-    req.params.appointmentId,
-    { status },
-    { new: true }
-  );
+  const appointment = await Appointment.findById(req.params.appointmentId);
 
   if (!appointment) throw new NotFoundError("Appointment not found");
+  await assertAppointmentAccess(appointment, req.user);
+
+  appointment.status = status;
+  await appointment.save();
 
   res.status(200).json({ success: true, message: "Appointment status updated", appointment });
 });
@@ -684,9 +713,7 @@ export const addConsultationNotes = asyncHandler(async (req, res) => {
     .populate("patient", "user");
 
   if (!appointment) throw new NotFoundError("Appointment not found");
-  if (String(appointment.doctor.user) !== String(req.user._id)) {
-    throw new ValidationError("You can only add notes to your own appointments");
-  }
+  await assertAppointmentAccess(appointment, req.user);
 
   appointment.consultationNotes = consultationNotes || appointment.consultationNotes;
   appointment.diagnosis = diagnosis || appointment.diagnosis;
@@ -709,15 +736,7 @@ export const getConsultationNotes = asyncHandler(async (req, res) => {
 
   if (!appointment) throw new NotFoundError("Appointment not found");
 
-  if (req.user.role === "patient") {
-    if (String(appointment.patient._id) !== String(req.user._id)) {
-      throw new ValidationError("You can only view your own consultation notes");
-    }
-  } else if (req.user.role === "doctor") {
-    if (String(appointment.doctor.user) !== String(req.user._id)) {
-      throw new ValidationError("You can only view your own consultation notes");
-    }
-  }
+  await assertAppointmentAccess(appointment, req.user);
 
   res.status(200).json({
     success: true,

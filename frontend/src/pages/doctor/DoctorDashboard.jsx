@@ -81,17 +81,20 @@ const DoctorDashboard = () => {
     }, [])
 
     useEffect(() => {
-        fetchUpcomingPatients()
-        fetchTodaySchedule()
-        fetchDoctorSettings()
+        const timer = setTimeout(() => {
+            fetchUpcomingPatients()
+            fetchTodaySchedule()
+            fetchDoctorSettings()
+        }, 0)
+        return () => clearTimeout(timer)
     }, [fetchDoctorSettings, fetchTodaySchedule, fetchUpcomingPatients])
 
     const statusStyles = {
-        completed: "bg-green-100 text-green-600",
-        inprogress: "bg-green-100 text-green-700",
-        upcoming: "bg-blue-100 text-blue-600",
-        active: "bg-blue-100 text-blue-700 border border-blue-300",
-        break: "bg-gray-100 text-gray-500",
+        completed: "bg-emerald-50 text-emerald-700",
+        inprogress: "bg-emerald-50 text-emerald-700",
+        upcoming: "bg-slate-100 text-slate-600",
+        active: "bg-indigo-50 text-indigo-700",
+        break: "bg-slate-100 text-slate-500",
     };
 
     const formattedUpcomingPatients = useMemo(() => {
@@ -291,48 +294,69 @@ const DoctorDashboard = () => {
     }
 
     return (
-        <div className='mx-auto max-w-7xl px-4 py-4 sm:px-6'>
+        <main className="min-h-screen bg-slate-50">
+          <div className='mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8'>
             <DoctorNav />
 
-            <div className="mb-6 flex justify-end">
+            <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <p className="text-sm font-semibold text-slate-900">Practice overview</p>
+                    <p className="mt-1 text-sm text-slate-500">Manage your queue, availability, and appointments.</p>
+                </div>
                 <button
                     type="button"
                     onClick={() => window.location.assign('/doctor/queue-management')}
-                    className="border border-blue-600 text-blue-600 bg-white hover:bg-blue-600 hover:text-white transition-colors px-4 py-2 rounded-lg text-sm font-medium"
+                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
                 >
-                    Queue Management
+                    Manage queue
                 </button>
             </div>
 
             <DocAppointmentsInfo key={statsRefreshKey} />
 
             <div className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
-                <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-                    <div className="mb-4 flex items-center gap-3">
-                        <ToggleLeft className="text-blue-600" size={22} />
-                        <h2 className="text-lg font-semibold text-gray-800">Availability</h2>
+                <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                    <div className="mb-5 flex items-center gap-3">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                            <ToggleLeft size={21} />
+                        </span>
+                        <div>
+                            <h2 className="font-semibold text-slate-900">Availability</h2>
+                            <p className="mt-0.5 text-xs text-slate-500">Control new appointment bookings</p>
+                        </div>
                     </div>
 
-                    <label className="mb-4 flex items-center justify-between gap-4 rounded-xl bg-gray-50 px-4 py-3">
-                        <span className="text-sm font-medium text-gray-700">Available for appointments</span>
+                    <label className="mb-5 flex items-center justify-between gap-4 rounded-2xl border border-slate-100 bg-slate-50 px-4 py-4">
+                        <span>
+                            <span className="block text-sm font-semibold text-slate-800">Accept appointments</span>
+                            <span className="mt-1 block text-xs text-slate-500">
+                                {doctorAvailable ? "Patients can book with you" : "New bookings are paused"}
+                            </span>
+                        </span>
                         <input
                             type="checkbox"
                             checked={doctorAvailable}
                             onChange={(e) => setDoctorAvailable(e.target.checked)}
-                            className="h-5 w-5 accent-blue-600"
+                            disabled={settingsLoading || savingSettings}
+                            aria-label="Accept new appointments"
+                            className="h-5 w-5 accent-indigo-600 disabled:cursor-not-allowed"
                         />
                     </label>
 
-                    <label className="block text-sm font-medium text-gray-700">
-                        Consultation Fees
-                        <div className="mt-1 flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2">
-                            <DollarSign size={16} className="text-gray-400" />
+                    <label htmlFor="consultation-fee" className="block text-sm font-semibold text-slate-700">
+                        Consultation fee
+                        <div className="mt-2 flex h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 focus-within:border-indigo-400 focus-within:ring-4 focus-within:ring-indigo-100">
+                            <DollarSign size={17} className="shrink-0 text-slate-400" />
                             <input
+                                id="consultation-fee"
                                 type="number"
                                 min="0"
+                                step="1"
                                 value={consultationFee}
                                 onChange={(e) => setConsultationFee(e.target.value)}
-                                className="w-full outline-none"
+                                disabled={settingsLoading || savingSettings}
+                                className="w-full bg-transparent text-sm text-slate-900 outline-none disabled:cursor-not-allowed"
+                                placeholder="0"
                             />
                         </div>
                     </label>
@@ -341,30 +365,36 @@ const DoctorDashboard = () => {
                         type="button"
                         onClick={handleSaveFeeAndAvailability}
                         disabled={savingSettings || settingsLoading}
-                        className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                        className="mt-5 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                        <Save size={16} /> Save Settings
+                        <Save size={16} /> {savingSettings ? "Saving…" : "Save availability"}
                     </button>
-                </div>
+                </section>
 
-                <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm lg:col-span-2">
-                    <div className="mb-4 flex items-center gap-3">
-                        <CalendarDays className="text-blue-600" size={22} />
-                        <h2 className="text-lg font-semibold text-gray-800">Weekly Schedule</h2>
+                <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 lg:col-span-2">
+                    <div className="mb-5 flex items-center gap-3">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
+                            <CalendarDays size={21} />
+                        </span>
+                        <div>
+                            <h2 className="font-semibold text-slate-900">Weekly schedule</h2>
+                            <p className="mt-0.5 text-xs text-slate-500">Set your clinic hours and daily capacity</p>
+                        </div>
                     </div>
 
                     {settingsLoading ? (
-                        <div className="rounded-xl bg-gray-50 p-5 text-center text-sm text-gray-600">Loading schedule...</div>
+                        <div className="flex min-h-36 items-center justify-center rounded-2xl bg-slate-50 text-sm text-slate-500">Loading schedule…</div>
                     ) : (
                         <div className="space-y-3">
                             {schedule.map((item) => (
-                                <div key={item.dayOfWeek} className="grid grid-cols-1 gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3 md:grid-cols-[1fr_120px_120px_120px_auto] md:items-center">
-                                    <label className="flex items-center gap-3 text-sm font-semibold text-gray-700">
+                                <div key={item.dayOfWeek} className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1fr_auto] lg:items-center">
+                                    <label className="flex items-center gap-3 text-sm font-semibold text-slate-700">
                                         <input
                                             type="checkbox"
                                             checked={Boolean(item.isAvailable)}
                                             onChange={(e) => updateScheduleRow(item.dayOfWeek, 'isAvailable', e.target.checked)}
-                                            className="h-4 w-4 accent-blue-600"
+                                            disabled={settingsLoading || savingSettings}
+                                            className="h-4 w-4 accent-indigo-600"
                                         />
                                         {daysOfWeek[item.dayOfWeek]}
                                     </label>
@@ -373,8 +403,9 @@ const DoctorDashboard = () => {
                                         type="text"
                                         value={item.startTime || ''}
                                         onChange={(e) => updateScheduleRow(item.dayOfWeek, 'startTime', e.target.value)}
-                                        disabled={!item.isAvailable}
-                                        className="rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none disabled:bg-gray-100"
+                                        disabled={!item.isAvailable || savingSettings}
+                                        aria-label={`${daysOfWeek[item.dayOfWeek]} start time`}
+                                        className="h-10 min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:bg-slate-100"
                                         placeholder="9:00 AM"
                                     />
 
@@ -382,8 +413,9 @@ const DoctorDashboard = () => {
                                         type="text"
                                         value={item.endTime || ''}
                                         onChange={(e) => updateScheduleRow(item.dayOfWeek, 'endTime', e.target.value)}
-                                        disabled={!item.isAvailable}
-                                        className="rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none disabled:bg-gray-100"
+                                        disabled={!item.isAvailable || savingSettings}
+                                        aria-label={`${daysOfWeek[item.dayOfWeek]} end time`}
+                                        className="h-10 min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:bg-slate-100"
                                         placeholder="5:00 PM"
                                     />
 
@@ -392,85 +424,87 @@ const DoctorDashboard = () => {
                                         min="1"
                                         value={item.maxPatientsPerDay || 20}
                                         onChange={(e) => updateScheduleRow(item.dayOfWeek, 'maxPatientsPerDay', e.target.value)}
-                                        disabled={!item.isAvailable}
-                                        className="rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none disabled:bg-gray-100"
-                                        placeholder="Patients"
+                                        disabled={!item.isAvailable || savingSettings}
+                                        aria-label={`${daysOfWeek[item.dayOfWeek]} patient limit`}
+                                        className="h-10 min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100 disabled:cursor-not-allowed disabled:bg-slate-100"
+                                        placeholder="Daily limit"
                                     />
 
                                     <button
                                         type="button"
                                         onClick={() => handleSaveScheduleDay(item)}
                                         disabled={savingSettings}
-                                        className="rounded-lg border border-blue-200 px-3 py-2 text-sm font-medium text-blue-600 hover:bg-blue-50 disabled:opacity-60"
+                                        className="h-10 rounded-xl border border-indigo-200 bg-white px-4 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
                                     >
-                                        Save
+                                        {savingSettings ? "Saving…" : "Save"}
                                     </button>
                                 </div>
                             ))}
                         </div>
                     )}
 
-                    {settingsError ? <p className="mt-3 text-sm text-red-600">{settingsError}</p> : null}
-                    {settingsSuccess ? <p className="mt-3 text-sm text-green-700">{settingsSuccess}</p> : null}
-                </div>
+                    {settingsError ? <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700">{settingsError}</p> : null}
+                    {settingsSuccess ? <p role="status" className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-700">{settingsSuccess}</p> : null}
+                </section>
             </div>
 
-            <div className="mb-8 w-full rounded-2xl bg-white p-4 shadow-md sm:p-5">
-                <h2 className="text-xl font-semibold text-gray-800 mb-4">
-                    Upcoming Patients
-                </h2>
+            <section className="mb-8 w-full rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <div className="mb-5">
+                    <h2 className="text-lg font-bold text-slate-900">Upcoming patients</h2>
+                    <p className="mt-1 text-sm text-slate-500">Patients booked for your clinic today.</p>
+                </div>
 
-                <div className="hidden grid-cols-4 border-b pb-2 font-medium text-gray-600 md:grid">
-                    <div>Token No.</div>
-                    <div>Patient Details</div>
+                <div className="mb-1 hidden grid-cols-4 gap-5 border-b border-slate-100 px-2 pb-3 text-[11px] font-semibold uppercase tracking-wide text-slate-400 md:grid">
+                    <div>Token</div>
+                    <div>Patient</div>
                     <div>Time</div>
                     <div>Status</div>
                 </div>
-
                 {upcomingPatientsLoading ? (
-                    <div className='rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-600'>
-                        Loading today's upcoming patients...
+                    <div className="flex min-h-32 items-center justify-center rounded-2xl bg-slate-50 text-sm text-slate-500">
+                        Loading today’s patients…
                     </div>
                 ) : upcomingPatientsError ? (
-                    <div className='rounded-xl bg-red-50 p-6 text-center text-sm text-red-600'>
+                    <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">
                         {upcomingPatientsError}
                     </div>
                 ) : formattedUpcomingPatients.length === 0 ? (
-                    <div className='rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-600'>
-                        No upcoming patients found for today.
+                    <div className="flex min-h-36 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 px-5 text-center">
+                        <p className="font-semibold text-slate-800">No patients scheduled yet</p>
+                        <p className="mt-1 text-sm text-slate-500">Your upcoming appointments will appear here.</p>
                     </div>
                 ) : (
                     formattedUpcomingPatients.map((item) => (
                         <UpcomingPatientsCard key={item.id} item={item} />
                     ))
                 )}
-            </div>
+            </section>
 
-            <div className="w-full rounded-2xl border border-gray-100 bg-white p-4 shadow-sm sm:p-6">
-                <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <h2 className="text-lg font-semibold text-gray-800">
-                        Today's Schedule
-                    </h2>
+            <section className="w-full rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <div className="mb-5">
+                    <h2 className="text-lg font-bold text-slate-900">Today’s schedule</h2>
+                    <p className="mt-1 text-sm text-slate-500">Review visits, add notes, and update appointment status.</p>
                 </div>
 
-                {actionError ? <div className="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600">{actionError}</div> : null}
-                {actionMessage ? <div className="mb-4 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700">{actionMessage}</div> : null}
+                {actionError ? <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{actionError}</div> : null}
+                {actionMessage ? <div role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{actionMessage}</div> : null}
 
                 <div className="relative">
-                    <div className="absolute bottom-0 left-[2.65rem] top-0 hidden w-0.5 bg-gray-200 sm:block"></div>
+                    <div className="absolute bottom-0 left-[6.45rem] top-0 hidden w-px bg-slate-200 sm:block"></div>
 
                     <div className="space-y-4">
                         {todayScheduleLoading ? (
-                            <div className='rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-600'>
-                                Loading today's schedule...
+                            <div className="flex min-h-32 items-center justify-center rounded-2xl bg-slate-50 text-sm text-slate-500">
+                                Loading today’s schedule…
                             </div>
                         ) : todayScheduleError ? (
-                            <div className='rounded-xl bg-red-50 p-6 text-center text-sm text-red-600'>
+                            <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700">
                                 {todayScheduleError}
                             </div>
                         ) : formattedTodaySchedule.length === 0 ? (
-                            <div className='rounded-xl bg-gray-50 p-6 text-center text-sm text-gray-600'>
-                                No appointments scheduled for today.
+                            <div className="flex min-h-36 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 px-5 text-center">
+                                <p className="font-semibold text-slate-800">Your schedule is clear</p>
+                                <p className="mt-1 text-sm text-slate-500">Appointments for today will appear here.</p>
                             </div>
                         ) : (
                             formattedTodaySchedule.map((item) => (
@@ -487,44 +521,44 @@ const DoctorDashboard = () => {
                     </div>
                 </div>
 
-                <div className="mt-8 grid grid-cols-1 gap-6 border-t border-gray-100 pt-6 sm:grid-cols-2">
-                    <div className="flex items-center gap-4">
-                        <div className="p-3 bg-blue-100 rounded-full">
-                            <Clock className="text-blue-600" size={20} />
+                <div className="mt-6 grid grid-cols-1 gap-3 border-t border-slate-100 pt-5 sm:grid-cols-2">
+                    <div className="flex items-center gap-4 rounded-2xl bg-slate-50 p-4">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                            <Clock size={20} />
                         </div>
 
                         <div>
-                            <p className="text-sm text-gray-500">
-                                Average Consultation Time
+                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                Average consultation
                             </p>
-                            <h3 className="text-lg font-semibold text-blue-600">
+                            <h3 className="mt-1 text-lg font-bold text-slate-900">
                                 {todayScheduleLoading ? "..." : todayStats.avgMinutes == null ? "-- min" : `${todayStats.avgMinutes} min`}
                             </h3>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-4">
-                        <div className="p-3 bg-blue-100 rounded-full">
-                            <Users className="text-blue-600" size={20} />
+                    <div className="flex items-center gap-4 rounded-2xl bg-slate-50 p-4">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                            <Users size={20} />
                         </div>
 
                         <div>
-                            <p className="text-sm text-gray-500">
-                                Patients Seen
+                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                Patients seen
                             </p>
-                            <h3 className="text-lg font-semibold text-blue-600">
+                            <h3 className="mt-1 text-lg font-bold text-slate-900">
                                 {todayScheduleLoading ? "..." : todayStats.patientsSeen}
                             </h3>
                         </div>
                     </div>
                 </div>
-            </div>
+            </section>
 
             {notesAppointment ? (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
-                    <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl">
-                        <h3 className="text-lg font-semibold text-gray-800">Consultation Notes</h3>
-                        <p className="mt-1 text-sm text-gray-500">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="consultation-notes-title">
+                    <div className="w-full max-w-lg rounded-3xl border border-white/60 bg-white p-5 shadow-2xl sm:p-6">
+                        <h3 id="consultation-notes-title" className="text-lg font-bold text-slate-900">Consultation notes</h3>
+                        <p className="mt-1 text-sm text-slate-500">
                             {notesAppointment.name} - {notesAppointment.token}
                         </p>
 
@@ -532,15 +566,16 @@ const DoctorDashboard = () => {
                             value={consultationNotes}
                             onChange={(e) => setConsultationNotes(e.target.value)}
                             rows={6}
-                            className="mt-4 w-full rounded-xl border border-gray-200 p-3 text-sm outline-none focus:ring-2 focus:ring-blue-500"
-                            placeholder="Write consultation notes..."
+                            aria-label="Consultation notes"
+                            className="mt-4 w-full resize-y rounded-xl border border-slate-200 p-3 text-sm text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"
+                            placeholder="Write consultation notes…"
                         />
 
                         <div className="mt-4 flex justify-end gap-3">
                             <button
                                 type="button"
                                 onClick={() => setNotesAppointment(null)}
-                                className="rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-600 hover:bg-gray-50"
+                                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                             >
                                 Cancel
                             </button>
@@ -548,15 +583,16 @@ const DoctorDashboard = () => {
                                 type="button"
                                 onClick={handleSaveNotes}
                                 disabled={actionLoading}
-                                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                                className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                             >
-                                {actionLoading ? 'Saving...' : 'Save Notes'}
+                                {actionLoading ? 'Saving…' : 'Save notes'}
                             </button>
                         </div>
                     </div>
                 </div>
             ) : null}
-        </div>
+          </div>
+        </main>
     )
 }
 

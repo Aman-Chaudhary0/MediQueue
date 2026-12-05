@@ -1,41 +1,52 @@
-import { CalendarDays, TicketPercent, Laptop2 } from 'lucide-react'
 import React from 'react'
+import { CalendarDays, Laptop2, Ticket } from 'lucide-react'
 
+const steps = [
+    {
+        number: '01',
+        icon: CalendarDays,
+        title: 'Choose a doctor and time',
+        description: 'Browse available doctors and pick an appointment slot that suits you.',
+    },
+    {
+        number: '02',
+        icon: Ticket,
+        title: 'Get your queue token',
+        description: 'Your booking comes with a token so you know your place in the queue.',
+    },
+    {
+        number: '03',
+        icon: Laptop2,
+        title: 'Follow the live queue',
+        description: 'Check queue progress and updates from your patient dashboard.',
+    },
+]
 
-const HomeHowWorks = () => {
+const HomeHowWorks = () => (
+    <section id='how-it-works' className='mq-page-shell scroll-mt-28 py-8 sm:py-10 lg:py-12'>
+        <div className='mx-auto max-w-6xl rounded-[2rem] border border-white/80 bg-white/70 px-5 py-9 shadow-lg shadow-indigo-950/5 backdrop-blur sm:px-8 sm:py-12 lg:px-12'>
+            <div className='mx-auto mb-8 max-w-2xl text-center sm:mb-10'>
+                <p className='mb-2 text-xs font-semibold uppercase tracking-[0.22em] text-indigo-600'>Simple from start to finish</p>
+                <h2 className='text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl'>A smoother visit in three steps</h2>
+                <p className='mt-3 text-sm leading-6 text-gray-600'>Plan your appointment and stay up to date at every step.</p>
+            </div>
 
-// ==========================================================================================================================================================================
-
-  return (
-      <div className='max-w-4xl mx-auto px-4 py-12 lg:py-20 bg-white'>
-                    <h2 className='text-2xl sm:text-3xl font-bold text-gray-800 mb-8 lg:mb-12 text-center'>How It Works?</h2>
-                    <div className='grid grid-cols-1 sm:grid-cols-3 gap-6 lg:gap-8'>
-                        <div className='flex flex-col items-center space-y-3 text-center'>
-                            <div className='bg-blue-100 p-3 rounded-full'>
-                                <CalendarDays className='text-blue-600 h-6 w-6 sm:h-8 sm:w-8' />
+            <div className='grid gap-4 md:grid-cols-3 md:gap-5'>
+                {steps.map(({ number, icon, title, description }) => (
+                    <article key={number} className='relative rounded-2xl border border-indigo-100/80 bg-white/85 p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md sm:p-6'>
+                        <div className='mb-5 flex items-center justify-between'>
+                            <div className='flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600'>
+                                {React.createElement(icon, { size: 23 })}
                             </div>
-                            <span className='text-sm sm:text-base text-gray-800 font-bold'>Book Appointment</span>
-                            <p className='text-xs sm:text-sm text-gray-600'>Easily book your appointment with just a few clicks.</p>
+                            <span className='text-sm font-bold tracking-[0.15em] text-indigo-200'>{number}</span>
                         </div>
-
-                        <div className='flex flex-col items-center space-y-3 text-center'>
-                            <div className='bg-blue-100 p-3 rounded-full'>
-                                <TicketPercent className='text-blue-600 h-6 w-6 sm:h-8 sm:w-8' />
-                            </div>
-                            <span className='text-sm sm:text-base text-gray-800 font-bold'>Get Your Token</span>
-                            <p className='text-xs sm:text-sm text-gray-600'>Receive your unique token for the queue.</p>
-                        </div>
-
-                        <div className='flex flex-col items-center space-y-3 text-center'>
-                            <div className='bg-blue-100 p-3 rounded-full'>
-                                <Laptop2 className='text-blue-600 h-6 w-6 sm:h-8 sm:w-8' />
-                            </div>
-                            <span className='text-sm sm:text-base text-gray-800 font-bold'>Track Live Queue</span>
-                            <p className='text-xs sm:text-sm text-gray-600'>Monitor your position in the real-time queue.</p>
-                        </div>
-                    </div>
-                </div>
-  )
-}
+                        <h3 className='text-base font-semibold text-gray-900'>{title}</h3>
+                        <p className='mt-2 text-sm leading-6 text-gray-600'>{description}</p>
+                    </article>
+                ))}
+            </div>
+        </div>
+    </section>
+)
 
 export default HomeHowWorks

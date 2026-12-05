@@ -1,16 +1,26 @@
 import Doctor from "../models/docter.model.js";
 import User from "../models/user.model.js";
 import mongoose from "mongoose";
-import imagekit from "../config/imagekit.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { uploadImageToImageKit } from "../utils/uploadImage.js";
 import {
   ConflictError,
   ForbiddenError,
-  InternalServerError,
   NotFoundError,
   ValidationError,
 } from "../utils/errors.js";
 
+const doctorProfileFields = new Set([
+  "specialization",
+  "department",
+  "experience",
+  "mobileNo",
+  "hospital",
+  "consultationFee",
+  "qualifications",
+  "bio",
+  "profilePic",
+]);
 
 // CREATE DOCTOR PROFILE (by admin)
 export const createDoctorProfile = asyncHandler(async (req, res) => {
@@ -169,7 +179,9 @@ export const getAllDoctors = asyncHandler(async (req, res) => {
 // UPDATE DOCTOR PROFILE (by id, admin:any doctor, doctor:self only)
 export const updateDoctorProfile = asyncHandler(async (req, res) => {
     const { doctorId } = req.params;
-    const updates = req.body;
+    const updates = Object.fromEntries(
+      Object.entries(req.body).filter(([field]) => doctorProfileFields.has(field))
+    );
 
     // If someone accidentally hits PUT /api/doctor/me on this route,
     // prevent Cast-to-ObjectId errors.
@@ -180,9 +192,6 @@ export const updateDoctorProfile = asyncHandler(async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(doctorId)) {
       throw new ValidationError("Invalid doctorId");
     }
-
-    // Don't allow updating user field
-    delete updates.user;
 
     const existingDoctor = await Doctor.findById(doctorId).populate("user", "role");
     if (!existingDoctor) {
@@ -197,7 +206,7 @@ export const updateDoctorProfile = asyncHandler(async (req, res) => {
     }
 
     const doctor = await Doctor.findByIdAndUpdate(doctorId, updates, {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     }).populate("user", "name email");
 
@@ -228,23 +237,9 @@ export const updateCurrentDoctorProfile = asyncHandler(async (req, res) => {
     if (typeof req.body.consultationFee !== "undefined") doctorUpdates.consultationFee = req.body.consultationFee;
     if (typeof req.body.hospital !== "undefined") doctorUpdates.hospital = req.body.hospital;
     if (typeof req.body.bio !== "undefined") doctorUpdates.bio = req.body.bio;
-    if (typeof req.body.status !== "undefined") doctorUpdates.status = req.body.status;
-
     // Update profile pic if a file is provided
     if (req.file) {
-      if (!imagekit || typeof imagekit.upload !== "function") {
-        throw new InternalServerError(
-          "ImageKit is not configured. Please set IMAGEKIT_PUBLIC_KEY, IMAGEKIT_PRIVATE_KEY, IMAGEKIT_URL_ENDPOINT in backend/.env"
-        );
-      }
-
-      const response = await imagekit.upload({
-        file: req.file.buffer,
-        fileName: req.file.originalname,
-        folder: "/mediqueue",
-      });
-
-      doctorUpdates.profilePic = response.url;
+      doctorUpdates.profilePic = await uploadImageToImageKit(req.file);
     }
 
     // Apply updates

@@ -1,53 +1,70 @@
-import React, { useMemo } from "react";
+import React from "react";
+import { CalendarDays, CheckCircle2, Clock3, XCircle } from "lucide-react";
 
 const AdminAppointmentsInfo = ({ analytics, loading }) => {
-  const cards = useMemo(() => {
-    const stats = analytics?.stats || {};
-    const appointmentsToday = stats?.appointmentsToday ?? null;
-
-    // We only have avgWaitTimeMinutes + appointmentsToday from backend dashboard stats.
-    // For completed/pending/cancelled we will approximate from appointmentsToday if analytics doesn't provide them.
-    // If backend later adds more fields, this can be adjusted.
-    const completed = stats?.completedToday ?? null;
-    const pending = stats?.pendingToday ?? null;
-    const cancelled = stats?.cancelledToday ?? null;
-
-    return {
-      total: appointmentsToday,
-      completed,
-      pending,
-      cancelled,
-    };
-  }, [analytics]);
-
-  const renderValue = (value) => {
-    if (loading) return "...";
-    if (value == null) return "—";
-    return value;
-  };
+  const stats = analytics?.stats || {};
+  const cards = [
+    {
+      label: "Total appointments",
+      value: stats.appointmentsToday,
+      icon: <CalendarDays size={20} />,
+      styles: "bg-indigo-50 text-indigo-700",
+      accent: "text-indigo-700",
+    },
+    {
+      label: "Completed",
+      value: stats.completedToday,
+      icon: <CheckCircle2 size={20} />,
+      styles: "bg-emerald-50 text-emerald-700",
+      accent: "text-emerald-700",
+    },
+    {
+      label: "Pending",
+      value: stats.pendingToday,
+      icon: <Clock3 size={20} />,
+      styles: "bg-amber-50 text-amber-700",
+      accent: "text-amber-700",
+    },
+    {
+      label: "Cancelled",
+      value: stats.cancelledToday,
+      icon: <XCircle size={20} />,
+      styles: "bg-rose-50 text-rose-700",
+      accent: "text-rose-700",
+    },
+  ];
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-4 gap-5 mb-6">
-      <div className="bg-white p-5 rounded-xl shadow">
-        <p className="text-gray-500 text-sm">Total Appointments</p>
-        <h2 className="text-2xl font-bold text-blue-600">{renderValue(cards.total)}</h2>
+    <section aria-label="All-time appointment summary" className="mb-6">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="text-sm font-bold text-slate-900">Appointment overview</h2>
+          <p className="mt-0.5 text-xs text-slate-500">All-time totals across the platform</p>
+        </div>
       </div>
-
-      <div className="bg-white p-5 rounded-xl shadow">
-        <p className="text-gray-500 text-sm">Completed</p>
-        <h2 className="text-2xl font-bold text-green-600">{renderValue(cards.completed)}</h2>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {cards.map(({ label, value, icon, styles, accent }) => (
+          <article
+            key={label}
+            className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5"
+          >
+            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${styles}`}>
+              {icon}
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-slate-500">{label}</p>
+              {loading ? (
+                <div role="status" aria-label={`Loading ${label}`} className="mt-2 h-7 w-14 animate-pulse rounded-md bg-slate-100" />
+              ) : (
+                <p className={`mt-0.5 text-2xl font-bold tracking-tight ${accent}`}>
+                  {value ?? "—"}
+                </p>
+              )}
+            </div>
+          </article>
+        ))}
       </div>
-
-      <div className="bg-white p-5 rounded-xl shadow">
-        <p className="text-gray-500 text-sm">Pending</p>
-        <h2 className="text-2xl font-bold text-yellow-500">{renderValue(cards.pending)}</h2>
-      </div>
-
-      <div className="bg-white p-5 rounded-xl shadow">
-        <p className="text-gray-500 text-sm">Cancelled</p>
-        <h2 className="text-2xl font-bold text-red-500">{renderValue(cards.cancelled)}</h2>
-      </div>
-    </div>
+    </section>
   );
 };
 

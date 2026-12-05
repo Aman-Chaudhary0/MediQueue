@@ -7,7 +7,8 @@ import { useAuth } from '../../context/AuthContext'
 
 const AdminDashNav = () => {
   const navigate = useNavigate()
-  const { logout } = useAuth()
+  const { logout, user } = useAuth()
+  const adminName = user?.name || 'Admin'
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false)
   const [confirmLogout, setConfirmLogout] = useState(false)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
@@ -53,7 +54,7 @@ const AdminDashNav = () => {
                             Admin Dashboard
                         </h1>
               <p className="mt-1 text-sm text-gray-600">
-                            Welcome back, Aman! Here's what's happening today.
+                            Welcome back, {adminName}. Here's what's happening today.
                         </p>
                     </div>
 
@@ -106,7 +107,7 @@ const AdminDashNav = () => {
 
                             <div className="min-w-0">
                                 <h3 className="truncate text-sm font-semibold text-gray-900">
-                                    Aman Chaudhary
+                                    {adminName}
                                 </h3>
                                 <p className="text-xs font-medium text-gray-500">
                                     Admin
