@@ -22,14 +22,13 @@ const DoctorsInfo = () => {
   };
 
   useEffect(() => {
-    fetchStats();
-    // no polling needed
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const timer = setTimeout(() => fetchStats(), 0);
+    return () => clearTimeout(timer);
   }, []);
 
-  const formattedAvgWait = useMemo(() => {
-    if (stats?.avgWaitTimeMinutes == null) return "—";
-    return `${stats.avgWaitTimeMinutes}m`;
+  const formattedAvgDuration = useMemo(() => {
+    if (stats?.avgAppointmentDurationMinutes == null) return "—";
+    return `${stats.avgAppointmentDurationMinutes}m`;
   }, [stats]);
 
   return (
@@ -81,8 +80,8 @@ const DoctorsInfo = () => {
             <Clock size={22} />
           </span>
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Average wait time</p>
-            <p className="mt-1 text-2xl font-bold tracking-tight text-gray-900">{loading ? "..." : formattedAvgWait}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Average appointment duration</p>
+            <p className="mt-1 text-2xl font-bold tracking-tight text-gray-900">{loading ? "..." : formattedAvgDuration}</p>
           </div>
         </article>
       </div>

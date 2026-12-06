@@ -47,7 +47,7 @@ const AnalyticsCharts = ({ analytics, loading = false }) => {
       : [];
     return list.map((item) => ({
       name: item.name || "Unknown",
-      appointments: Number(item.patients) || 0,
+      appointments: Number(item.appointments) || 0,
     }));
   }, [analytics]);
 
@@ -70,7 +70,7 @@ const AnalyticsCharts = ({ analytics, loading = false }) => {
       <ChartCard
         title="Appointments over the last 7 days"
         description="Daily appointment activity across the platform."
-        hasData={weeklyAppointments.length > 0}
+        hasData={weeklyAppointments.some((item) => item.appointments > 0)}
         emptyMessage="New appointments will appear here as activity is recorded."
       >
         <ResponsiveContainer

@@ -1,34 +1,7 @@
 import { CircleSlash, Clock, Users } from "lucide-react";
-import React, { useEffect, useMemo, useState } from "react";
-import authService from "../../api/authService";
+import React, { useMemo } from "react";
 
-const REFRESH_MS = 5000;
-
-const QueueSummary = () => {
-  const [queueStatus, setQueueStatus] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const fetch = async () => {
-    try {
-      setError("");
-      setLoading(true);
-      const data = await authService.getLiveQueueStatus();
-      setQueueStatus(data);
-    } catch (err) {
-      setError(err?.response?.data?.message || "Failed to load queue summary");
-      setQueueStatus(null);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetch();
-    const id = window.setInterval(fetch, REFRESH_MS);
-    return () => window.clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+const QueueSummary = ({ queueStatus, loading, error }) => {
 
   const totalInQueue = useMemo(() => {
     const list = queueStatus?.queue;

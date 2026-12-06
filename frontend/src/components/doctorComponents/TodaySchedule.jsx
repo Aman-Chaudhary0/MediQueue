@@ -35,14 +35,17 @@ const TodaySchedule = ({ item, statusStyles, actionLoading, onMarkCompleted, onO
           <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${statusStyles[item.status] || "bg-slate-100 text-slate-600"}`}>
             {item.status === "inprogress" ? "In progress" : item.status}
           </span>
-          <button
-            type="button"
-            onClick={() => onOpenNotes?.(item)}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          >
-            Notes
-          </button>
-          {item.status !== "completed" && (
+          {(item.status === "active" || item.status === "completed") && (
+            <button
+              type="button"
+              onClick={() => onOpenNotes?.(item)}
+              disabled={actionLoading}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {item.status === "completed" ? "View consultation" : "Consultation"}
+            </button>
+          )}
+          {item.status === "active" && (
             <button
               type="button"
               onClick={() => onMarkCompleted?.(item.id)}
@@ -54,6 +57,11 @@ const TodaySchedule = ({ item, statusStyles, actionLoading, onMarkCompleted, onO
           )}
         </div>
       </div>
+      {item.status === "upcoming" && (
+        <p className="mt-3 text-xs text-slate-500">
+          Start this visit from Queue Management before recording consultation details.
+        </p>
+      )}
     </div>
   </article>
 );

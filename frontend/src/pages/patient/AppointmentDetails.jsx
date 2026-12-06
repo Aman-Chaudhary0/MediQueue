@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Star, CalendarClock, X } from 'lucide-react'
 import authService from '../../api/authService'
@@ -23,6 +23,7 @@ const AppointmentDetails = () => {
   const [availableSlots, setAvailableSlots] = useState([])
   const [slotsLoading, setSlotsLoading] = useState(false)
   const [selectedSlot, setSelectedSlot] = useState(null)
+  const slotRequestId = useRef(0)
   const [isRescheduling, setIsRescheduling] = useState(false)
   const [rescheduleError, setRescheduleError] = useState('')
   const [rescheduleSuccess, setRescheduleSuccess] = useState('')
@@ -35,7 +36,7 @@ const AppointmentDetails = () => {
   const [reviewError, setReviewError] = useState('')
   const [reviewSuccess, setReviewSuccess] = useState('')
 
-  const fetchDetails = async () => {
+  const fetchDetails = useCallback(async () => {
     if (!appointmentId) { setError('Appointment ID is missing'); setLoading(false); return }
     try {
       setLoading(true); setError('')
@@ -46,9 +47,18 @@ const AppointmentDetails = () => {
     } finally {
       setLoading(false)
     }
-  }
+  }, [appointmentId])
 
-  useEffect(() => { fetchDetails() }, [appointmentId])
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchDetails()
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [fetchDetails])
+
+  useEffect(() => () => {
+    slotRequestId.current += 1
+  }, [])
 
   const formattedAppointment = useMemo(() => {
     if (!appointment) return null
@@ -71,6 +81,14 @@ const AppointmentDetails = () => {
       noShow: appointment?.noShow || false,
       rating: appointment?.rating ?? null,
       review: appointment?.review || '',
+      consultationNotes: appointment?.consultationNotes || '',
+      diagnosis: appointment?.diagnosis || '',
+      prescription: appointment?.prescription || '',
+      prescribedMedications: Array.isArray(appointment?.prescribedMedications)
+        ? appointment.prescribedMedications
+        : [],
+      followUpRequired: Boolean(appointment?.followUpRequired),
+      followUpNotes: appointment?.followUpNotes || '',
     }
   }, [appointment])
 
@@ -89,7 +107,12 @@ const AppointmentDetails = () => {
       const response = await authService.cancelAppointment(appointmentId, cancelReason)
       setAppointment(response?.appointment || appointment)
       setCancelSuccess(
-        response?.refundMessage || response?.message || 'Appointment cancelled successfully'
+        [
+          response?.refundMessage || response?.message || 'Appointment cancelled successfully',
+          response?.notificationStatus === 'failed'
+            ? 'The cancellation was saved, but the email notification could not be delivered.'
+            : '',
+        ].filter(Boolean).join(' ')
       )
       setIsConfirmingCancel(false)
       setCancelReason('')
@@ -102,15 +125,25 @@ const AppointmentDetails = () => {
 
   // ── Reschedule ───────────────────────────────────────────────────────────
   const fetchSlots = async (date) => {
-    if (!date || !formattedAppointment?.doctorId) return
+    const requestId = ++slotRequestId.current
+    if (!date || !formattedAppointment?.doctorId) {
+      setAvailableSlots([])
+      setSelectedSlot(null)
+      setSlotsLoading(false)
+      return
+    }
     try {
       setSlotsLoading(true); setRescheduleError(''); setAvailableSlots([]); setSelectedSlot(null)
       const res = await authService.getAvailableSlots(formattedAppointment.doctorId, date)
-      setAvailableSlots(Array.isArray(res?.availableSlots) ? res.availableSlots : [])
+      if (requestId === slotRequestId.current) {
+        setAvailableSlots(Array.isArray(res?.availableSlots) ? res.availableSlots : [])
+      }
     } catch (err) {
-      setRescheduleError(err?.response?.data?.message || 'Failed to fetch slots')
+      if (requestId === slotRequestId.current) {
+        setRescheduleError(err?.response?.data?.message || 'Failed to fetch slots')
+      }
     } finally {
-      setSlotsLoading(false)
+      if (requestId === slotRequestId.current) setSlotsLoading(false)
     }
   }
 
@@ -126,7 +159,11 @@ const AppointmentDetails = () => {
       const response = await authService.rescheduleAppointment(
         appointmentId, rescheduleDate, selectedSlot.startTime, selectedSlot.endTime
       )
-      setRescheduleSuccess('Appointment rescheduled successfully')
+      setRescheduleSuccess(
+        response?.notificationStatus === 'failed'
+          ? 'Appointment rescheduled, but the email notification could not be delivered.'
+          : 'Appointment rescheduled successfully'
+      )
       setShowReschedule(false)
       // Navigate to new appointment
       if (response?.appointment?._id) {
@@ -157,7 +194,8 @@ const AppointmentDetails = () => {
     }
   }
 
-  const todayStr = new Date().toISOString().split('T')[0]
+  const now = new Date()
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 
   // ── Render ───────────────────────────────────────────────────────────────
   if (loading) return (
@@ -178,8 +216,8 @@ const AppointmentDetails = () => {
     </div>
   )
 
-  const canCancel = ['pending', 'confirmed'].includes(formattedAppointment.status)
-  const canReschedule = ['pending', 'confirmed'].includes(formattedAppointment.status)
+  const canCancel = formattedAppointment.status === 'pending'
+  const canReschedule = formattedAppointment.status === 'pending'
   const canReview = formattedAppointment.status === 'completed' && formattedAppointment.rating === null
 
   return (
@@ -248,6 +286,65 @@ const AppointmentDetails = () => {
             </div>
           )}
         </div>
+
+        {formattedAppointment.status === 'completed' && (
+          <section aria-labelledby="consultation-details-title" className="mt-6 rounded-xl border border-indigo-100 bg-indigo-50/50 p-5">
+            <h3 id="consultation-details-title" className="text-lg font-semibold text-gray-800">Consultation details</h3>
+            <div className="mt-4 space-y-4">
+              {formattedAppointment.consultationNotes && (
+                <div>
+                  <p className="text-sm font-medium text-gray-500">Consultation notes</p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-gray-800">{formattedAppointment.consultationNotes}</p>
+                </div>
+              )}
+              {formattedAppointment.diagnosis && (
+                <div>
+                  <p className="text-sm font-medium text-gray-500">Diagnosis</p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-gray-800">{formattedAppointment.diagnosis}</p>
+                </div>
+              )}
+              {formattedAppointment.prescription && (
+                <div>
+                  <p className="text-sm font-medium text-gray-500">Prescription notes</p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-gray-800">{formattedAppointment.prescription}</p>
+                </div>
+              )}
+              {formattedAppointment.prescribedMedications.length > 0 && (
+                <div>
+                  <p className="text-sm font-medium text-gray-500">Medication details</p>
+                  <ul className="mt-2 space-y-3">
+                    {formattedAppointment.prescribedMedications.map((medication, index) => (
+                      <li key={`${medication.medicationName}-${index}`} className="rounded-lg bg-white p-3 text-sm text-gray-800">
+                        <p className="font-semibold">{medication.medicationName}</p>
+                        <p className="mt-1">
+                          Dosage: {medication.dosage} · Frequency: {medication.frequency} · Duration: {medication.duration}
+                        </p>
+                        {medication.instructions && (
+                          <p className="mt-1 whitespace-pre-wrap">Instructions: {medication.instructions}</p>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {formattedAppointment.followUpRequired && (
+                <div>
+                  <p className="text-sm font-medium text-gray-500">Follow-up</p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-gray-800">
+                    {formattedAppointment.followUpNotes || 'Follow-up required'}
+                  </p>
+                </div>
+              )}
+              {!formattedAppointment.consultationNotes &&
+                !formattedAppointment.diagnosis &&
+                !formattedAppointment.prescription &&
+                formattedAppointment.prescribedMedications.length === 0 &&
+                !formattedAppointment.followUpRequired && (
+                  <p className="text-sm text-gray-600">No consultation details were recorded for this appointment.</p>
+                )}
+            </div>
+          </section>
+        )}
 
         {/* Feedback messages */}
         {cancelSuccess && <div className="mt-6 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-700">{cancelSuccess}</div>}

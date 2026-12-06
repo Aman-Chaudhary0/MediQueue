@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { assets } from "../../assets/assets";
 import authService from "../../api/authService";
+import { createLiveQueueSocket } from "../../socket/liveQueueSocket";
 
 const REFRESH_MS = 5000;
 
@@ -12,24 +13,60 @@ const LiveQueueStatus = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const fetchStatus = async () => {
-    try {
-      setError("");
-      setLoading(true);
-      const data = await authService.getLiveQueueStatus();
-      setQueue(data);
-    } catch (err) {
-      setError(err?.response?.data?.message || "Failed to load live queue");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchStatus();
-    const id = window.setInterval(fetchStatus, REFRESH_MS);
-    return () => window.clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let active = true;
+    let requestInFlight = false;
+    let refreshPending = false;
+    let timer = null;
+    const fetchStatus = async () => {
+      if (!active) return;
+      if (requestInFlight) {
+        refreshPending = true;
+        return;
+      }
+
+      requestInFlight = true;
+      try {
+        const data = await authService.getLiveQueueStatus();
+        if (active) {
+          setQueue(data);
+          setError("");
+        }
+      } catch (err) {
+        if (active) setError(err?.response?.data?.message || "Failed to load live queue");
+      } finally {
+        requestInFlight = false;
+        if (active) {
+          setLoading(false);
+          if (refreshPending) {
+            refreshPending = false;
+            void fetchStatus();
+          } else {
+            timer = window.setTimeout(fetchStatus, REFRESH_MS);
+          }
+        }
+      }
+    };
+
+    void fetchStatus();
+    let socket = null;
+    try {
+      socket = createLiveQueueSocket({
+        onTick: () => {
+          if (timer) window.clearTimeout(timer);
+          void fetchStatus();
+        },
+        onError: () => {},
+      });
+    } catch (error) {
+      console.error("Live queue socket unavailable", error?.name || "UnknownError");
+    }
+
+    return () => {
+      active = false;
+      if (timer) window.clearTimeout(timer);
+      socket?.close?.();
+    };
   }, []);
 
   const currentlyServingToken = useMemo(() => {
@@ -37,7 +74,7 @@ const LiveQueueStatus = () => {
   }, [queue]);
 
   const currentlyServingName = useMemo(() => {
-    return queue?.currentlyServing?.patientName || "—";
+    return queue?.currentlyServing ? "Patient in queue" : "No active consultation";
   }, [queue]);
 
   const yourToken = useMemo(() => {

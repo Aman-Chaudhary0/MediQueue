@@ -1,12 +1,28 @@
 import { Users, Info, RefreshCw } from 'lucide-react'
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import QueueManageNav from '../../components/doctorComponents/QueueManageNav';
 import DocAppointmentsInfo from '../../components/doctorComponents/DocAppointmentsInfo';
 import CurrentPatient from '../../components/doctorComponents/CurrentPatient';
 import UpcomingQueue from '../../components/doctorComponents/UpcomingQueue';
 import authService from '../../api/authService';
+import { createLiveQueueSocket } from '../../socket/liveQueueSocket';
 
+const REFRESH_MS = 5000
 const getTokenNumberValue = (token) => Number(String(token || '').replace(/\D/g, '')) || 0
+const hasAppointmentStarted = (appointment) => {
+    const appointmentDate = new Date(appointment?.appointmentDate)
+    const timeMatch = String(appointment?.startTime || '').match(/^(\d{1,2}):(\d{2})\s(AM|PM)$/i)
+    if (Number.isNaN(appointmentDate.getTime()) || !timeMatch) return false
+
+    let hours = Number(timeMatch[1])
+    const minutes = Number(timeMatch[2])
+    if (hours < 1 || hours > 12 || minutes > 59) return false
+    const period = timeMatch[3].toUpperCase()
+    if (period === 'PM' && hours !== 12) hours += 12
+    if (period === 'AM' && hours === 12) hours = 0
+    appointmentDate.setHours(hours, minutes, 0, 0)
+    return appointmentDate <= new Date()
+}
 
 const QueueManagement = () => {
     const [appointments, setAppointments] = useState([])
@@ -14,25 +30,71 @@ const QueueManagement = () => {
     const [error, setError] = useState('')
     const [actionLoading, setActionLoading] = useState(false)
     const [actionError, setActionError] = useState('')
+    const mountedRef = useRef(false)
+    const refreshQueueRef = useRef(null)
+    const actionInFlightRef = useRef(false)
 
-    const fetchTodaySchedule = useCallback(async () => {
-        try {
-            setLoading(true)
-            setError('')
-
-            const response = await authService.getDoctorTodaySchedule()
-            setAppointments(Array.isArray(response?.appointments) ? response.appointments : [])
-        } catch (err) {
-            setError(err?.response?.data?.message || "Failed to load today's queue")
-        } finally {
-            setLoading(false)
-        }
-    }, [])
+    const fetchTodaySchedule = (showLoading = false) =>
+        refreshQueueRef.current?.(showLoading)
 
     useEffect(() => {
-        const timer = setTimeout(() => fetchTodaySchedule(), 0)
-        return () => clearTimeout(timer)
-    }, [fetchTodaySchedule])
+        mountedRef.current = true
+        let requestInFlight = false
+        let refreshPending = false
+        let timer = null
+        const refresh = async (showLoading = false) => {
+            if (!mountedRef.current) return
+            if (requestInFlight) {
+                refreshPending = true
+                return
+            }
+
+            requestInFlight = true
+            if (showLoading) setLoading(true)
+            try {
+                const response = await authService.getDoctorTodaySchedule()
+                if (mountedRef.current) {
+                    setAppointments(Array.isArray(response?.appointments) ? response.appointments : [])
+                    setError('')
+                }
+            } catch (err) {
+                if (mountedRef.current) setError(err?.response?.data?.message || "Failed to load today's queue")
+            } finally {
+                requestInFlight = false
+                if (mountedRef.current) {
+                    setLoading(false)
+                    if (timer) window.clearTimeout(timer)
+                    timer = window.setTimeout(
+                        () => void refresh(),
+                        refreshPending ? 0 : REFRESH_MS
+                    )
+                    refreshPending = false
+                }
+            }
+        }
+        refreshQueueRef.current = refresh
+        const initialTimer = window.setTimeout(() => void refresh(true), 0)
+
+        let socket = null
+        try {
+            socket = createLiveQueueSocket({
+                onTick: () => {
+                    if (timer) window.clearTimeout(timer)
+                    void refresh()
+                },
+            })
+        } catch (error) {
+            console.error('Queue socket unavailable', error?.name || 'UnknownError')
+        }
+
+        return () => {
+            mountedRef.current = false
+            window.clearTimeout(initialTimer)
+            if (timer) window.clearTimeout(timer)
+            socket?.close?.()
+            refreshQueueRef.current = null
+        }
+    }, [])
 
     const todayAppointments = useMemo(() => {
         const todayDateKey = new Date().toDateString()
@@ -49,6 +111,11 @@ const QueueManagement = () => {
             null
         )
     }, [todayAppointments])
+
+    const canMarkNoShow = useMemo(
+        () => currentAppointment?.status === 'pending' && hasAppointmentStarted(currentAppointment),
+        [currentAppointment]
+    )
 
     const nextPendingAppointment = useMemo(() => {
         if (!currentAppointment) {
@@ -110,6 +177,8 @@ const QueueManagement = () => {
     }, [currentAppointment, todayAppointments])
 
     const runQueueAction = async (updates) => {
+        if (actionInFlightRef.current) return
+        actionInFlightRef.current = true
         try {
             setActionLoading(true)
             setActionError('')
@@ -122,13 +191,15 @@ const QueueManagement = () => {
             await fetchTodaySchedule()
         } catch (err) {
             setActionError(err?.response?.data?.message || 'Failed to update queue status')
+            await fetchTodaySchedule()
         } finally {
+            actionInFlightRef.current = false
             setActionLoading(false)
         }
     }
 
     const handleMarkCompleted = async () => {
-        if (!currentAppointment) return
+        if (!currentAppointment || currentAppointment.status !== 'confirmed') return
 
         await runQueueAction([
             {
@@ -139,42 +210,43 @@ const QueueManagement = () => {
     }
 
     const handleNextPatient = async () => {
-        if (!currentAppointment || !nextPendingAppointment) return
-
-        const updates = []
-
-        if (currentAppointment.status !== 'completed') {
-            updates.push({
-                appointmentId: currentAppointment._id,
-                status: 'completed',
-            })
+        if (!currentAppointment) return
+        if (currentAppointment.status === 'pending') {
+            await runQueueAction([
+                { appointmentId: currentAppointment._id, status: 'confirmed' },
+            ])
+            return
         }
-
-        updates.push({
-            appointmentId: nextPendingAppointment._id,
-            status: 'confirmed',
-        })
-
-        await runQueueAction(updates)
-    }
-
-    const handleSkipPatient = async () => {
-        if (!currentAppointment || !nextPendingAppointment) return
+        if (currentAppointment.status !== 'confirmed' || !nextPendingAppointment) return
 
         await runQueueAction([
             {
                 appointmentId: currentAppointment._id,
-                status: 'cancelled',
+                status: 'completed',
             },
-            {
-                appointmentId: nextPendingAppointment._id,
-                status: 'confirmed',
-            },
+            { appointmentId: nextPendingAppointment._id, status: 'confirmed' },
         ])
     }
 
+    const handleSkipPatient = async () => {
+        if (!currentAppointment || !['pending', 'confirmed'].includes(currentAppointment.status)) return
+
+        const updates = [{
+                appointmentId: currentAppointment._id,
+                status: 'cancelled',
+            }]
+        if (nextPendingAppointment) {
+            updates.push({
+                appointmentId: nextPendingAppointment._id,
+                status: 'confirmed',
+            })
+        }
+
+        await runQueueAction(updates)
+    }
+
     const handleMarkNoShow = async () => {
-        if (!currentAppointment) return
+        if (!currentAppointment || currentAppointment.status !== 'pending') return
         try {
             setActionLoading(true)
             setActionError('')
@@ -202,7 +274,8 @@ const QueueManagement = () => {
                     error={error}
                     actionLoading={actionLoading}
                     actionError={actionError}
-                    onRetry={fetchTodaySchedule}
+                    canMarkNoShow={canMarkNoShow}
+                    onRetry={() => fetchTodaySchedule(true)}
                     onMarkCompleted={handleMarkCompleted}
                     onNextPatient={handleNextPatient}
                     onSkipPatient={handleSkipPatient}
@@ -224,7 +297,7 @@ const QueueManagement = () => {
                             </span>
                             <button
                                 type="button"
-                                onClick={fetchTodaySchedule}
+                                onClick={() => fetchTodaySchedule(true)}
                                 disabled={loading}
                                 className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-60"
                             >

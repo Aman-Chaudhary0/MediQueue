@@ -58,6 +58,7 @@ const CurrentPatient = ({
   error,
   actionLoading,
   actionError,
+  canMarkNoShow,
   onRetry,
   onMarkCompleted,
   onNextPatient,
@@ -119,6 +120,7 @@ const CurrentPatient = ({
   }
 
   const isInConsultation = patient.status === "confirmed";
+  const isQueueEligible = ["pending", "confirmed"].includes(patient.status);
   const patientStatusLabel = isInConsultation ? "In consultation" : "Waiting";
   const statusClass = isInConsultation
     ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
@@ -181,7 +183,7 @@ const CurrentPatient = ({
           <button
             type="button"
             onClick={onMarkCompleted}
-            disabled={actionLoading}
+            disabled={actionLoading || !isInConsultation}
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <CheckCircle2 size={17} />
@@ -190,16 +192,18 @@ const CurrentPatient = ({
           <button
             type="button"
             onClick={onNextPatient}
-            disabled={actionLoading || !nextPatient}
+            disabled={actionLoading || !isQueueEligible || (isInConsultation && !nextPatient)}
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <FastForward size={17} />
-            {nextPatient ? `Call next · #${nextPatient.token}` : "No next patient"}
+            {isInConsultation
+              ? nextPatient ? `Call next · #${nextPatient.token}` : "No next patient"
+              : `Start visit · #${patient.token}`}
           </button>
           <button
             type="button"
             onClick={onSkipPatient}
-            disabled={actionLoading || !nextPatient}
+            disabled={actionLoading || !isQueueEligible}
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <SkipForward size={17} />
@@ -208,7 +212,7 @@ const CurrentPatient = ({
           <button
             type="button"
             onClick={onMarkNoShow}
-            disabled={actionLoading}
+            disabled={actionLoading || !canMarkNoShow}
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-2.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <UserX size={17} />

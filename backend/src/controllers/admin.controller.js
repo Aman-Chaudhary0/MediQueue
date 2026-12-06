@@ -3,9 +3,15 @@ import User from "../models/user.model.js";
 import Doctor from "../models/docter.model.js";
 import Patient from "../models/patient.model.js";
 import Appointment from "../models/appointment.model.js";
+import Schedule from "../models/Schedule.model.js";
 import OtpRegistration from "../models/otp.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { ConflictError, NotFoundError, ValidationError } from "../utils/errors.js";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "../utils/errors.js";
 import { hashPassword } from "../utils/password.js";
 import {
   generateNumericOtp,
@@ -23,6 +29,108 @@ const getDoctorVerificationUrl = (email) => {
   return `${frontendUrl.replace(/\/$/, "")}/doctor-email-verification?email=${encodeURIComponent(email)}`;
 };
 
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const getListOptions = (query, defaultLimit = 10) => {
+  const page = Number(query.page || 1);
+  const limit = Number(query.limit || defaultLimit);
+  const search = typeof query.search === "string" ? query.search.trim() : "";
+  return { page, limit, skip: (page - 1) * limit, search };
+};
+
+const formatLocalDateKey = (date) => [
+  date.getFullYear(),
+  String(date.getMonth() + 1).padStart(2, "0"),
+  String(date.getDate()).padStart(2, "0"),
+].join("-");
+
+const getTodayRange = () => {
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+  const startOfTomorrow = new Date(startOfDay);
+  startOfTomorrow.setDate(startOfTomorrow.getDate() + 1);
+  return { startOfDay, startOfTomorrow };
+};
+
+const appointmentTimeToMinutes = (field) => ({
+  $let: {
+    vars: {
+      parts: {
+        $regexFind: {
+          input: { $ifNull: [field, ""] },
+          regex: /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i,
+        },
+      },
+    },
+    in: {
+      $cond: [
+        { $ne: ["$$parts", null] },
+        {
+          $let: {
+            vars: {
+              hours: { $toInt: { $arrayElemAt: ["$$parts.captures", 0] } },
+              minutes: { $toInt: { $arrayElemAt: ["$$parts.captures", 1] } },
+              period: { $toUpper: { $arrayElemAt: ["$$parts.captures", 2] } },
+            },
+            in: {
+              $cond: [
+                {
+                  $and: [
+                    { $gte: ["$$hours", 1] },
+                    { $lte: ["$$hours", 12] },
+                    { $gte: ["$$minutes", 0] },
+                    { $lte: ["$$minutes", 59] },
+                  ],
+                },
+                {
+                  $add: [
+                    {
+                      $multiply: [
+                        {
+                          $add: [
+                            { $mod: ["$$hours", 12] },
+                            { $cond: [{ $eq: ["$$period", "PM"] }, 12, 0] },
+                          ],
+                        },
+                        60,
+                      ],
+                    },
+                    "$$minutes",
+                  ],
+                },
+                null,
+              ],
+            },
+          },
+        },
+        null,
+      ],
+    },
+  },
+});
+
+const buildAppointmentDurationPipeline = (match) => [
+  { $match: match },
+  {
+    $project: {
+      startMinutes: appointmentTimeToMinutes("$startTime"),
+      endMinutes: appointmentTimeToMinutes("$endTime"),
+    },
+  },
+  {
+    $match: {
+      startMinutes: { $ne: null },
+      endMinutes: { $ne: null },
+    },
+  },
+  {
+    $project: {
+      duration: { $subtract: ["$endMinutes", "$startMinutes"] },
+    },
+  },
+  { $match: { duration: { $gte: 0 } } },
+  { $group: { _id: null, average: { $avg: "$duration" } } },
+];
 
 // ADMIN: REGISTER DOCTOR
 export const registerDoctor = asyncHandler(async (req, res) => {
@@ -70,33 +178,41 @@ export const registerDoctor = asyncHandler(async (req, res) => {
 
     const verificationUrl = getDoctorVerificationUrl(normalizedEmail);
 
-    // Send verification email asynchronously (non-blocking)
-    sendMail({
-      to: normalizedEmail,
-      subject: "Verify your MediQueue doctor account",
-      text: `Hello Dr. ${name},\n\nAn admin invited you to MediQueue. Your OTP is: ${otp}\n\nThis OTP expires in 10 minutes.\n\nComplete verification here: ${verificationUrl}\n\nIf you were not expecting this invitation, please ignore this email.`,
-      html: `
-        <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1f2937;">
-          <h2>Verify your MediQueue doctor account</h2>
-          <p>Hello Dr. ${name},</p>
-          <p>An administrator created your doctor account invitation. Use the OTP below to verify your email and activate your account.</p>
-          <p style="font-size: 24px; font-weight: bold; letter-spacing: 4px;">${otp}</p>
-          <p>This OTP expires in 10 minutes.</p>
-          <p>
-            <a href="${verificationUrl}" style="display:inline-block;padding:12px 20px;background:#2563eb;color:#fff;text-decoration:none;border-radius:6px;">
-              Verify Doctor Account
-            </a>
-          </p>
-        </div>
-      `,
-    }).catch(() => {
-      console.error("Doctor verification email delivery failed");
-      // Log but don't block doctor registration
-    });
+    let notificationStatus = "suppressed";
+    if (process.env.NODE_ENV !== "test") {
+      try {
+        await sendMail({
+          to: normalizedEmail,
+          subject: "Verify your MediQueue doctor account",
+          text: `Hello Dr. ${name},\n\nAn admin invited you to MediQueue. Your OTP is: ${otp}\n\nThis OTP expires in 10 minutes.\n\nComplete verification here: ${verificationUrl}\n\nIf you were not expecting this invitation, please ignore this email.`,
+          html: `
+            <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1f2937;">
+              <h2>Verify your MediQueue doctor account</h2>
+              <p>Hello Dr. ${name},</p>
+              <p>An administrator created your doctor account invitation. Use the OTP below to verify your email and activate your account.</p>
+              <p style="font-size: 24px; font-weight: bold; letter-spacing: 4px;">${otp}</p>
+              <p>This OTP expires in 10 minutes.</p>
+              <p>
+                <a href="${verificationUrl}" style="display:inline-block;padding:12px 20px;background:#2563eb;color:#fff;text-decoration:none;border-radius:6px;">
+                  Verify Doctor Account
+                </a>
+              </p>
+            </div>
+          `,
+        });
+        notificationStatus = "sent";
+      } catch {
+        console.error("Doctor verification email delivery failed");
+        notificationStatus = "failed";
+      }
+    }
 
     const registrationResponse = {
       success: true,
-      message: "OTP sent successfully. Verify the doctor's email to complete doctor registration.",
+      message: notificationStatus === "failed"
+        ? "Invitation saved, but the verification email could not be delivered. Retry to send a new OTP."
+        : "Verify the doctor's email to complete doctor registration.",
+      notificationStatus,
       pendingDoctor: {
         name,
         email: normalizedEmail,
@@ -165,29 +281,44 @@ export const updateDoctorApprovalStatus = asyncHandler(async (req, res) => {
 
     const actionMap = {
       approve: {
+        allowedFrom: ["pending"],
+        requiredStatus: "inactive",
+        requiredAvailability: false,
         verificationStatus: "approved",
         status: "active",
         isAvailable: true,
         message: "Doctor approved successfully",
       },
       reject: {
+        allowedFrom: ["pending"],
+        requiredStatus: "inactive",
+        requiredAvailability: false,
         verificationStatus: "rejected",
         status: "inactive",
         isAvailable: false,
         message: "Doctor rejected successfully",
       },
       suspend: {
+        allowedFrom: ["approved"],
+        requiredStatus: "active",
+        requiredAvailability: true,
         verificationStatus: "suspended",
         status: "inactive",
         isAvailable: false,
         message: "Doctor suspended successfully",
       },
       deactivate: {
+        allowedFrom: ["approved"],
+        requiredStatus: "active",
+        requiredAvailability: true,
         status: "inactive",
         isAvailable: false,
         message: "Doctor deactivated successfully",
       },
       reactivate: {
+        allowedFrom: ["approved", "suspended"],
+        requiredStatus: "inactive",
+        requiredAvailability: false,
         verificationStatus: "approved",
         status: "active",
         isAvailable: true,
@@ -195,31 +326,48 @@ export const updateDoctorApprovalStatus = asyncHandler(async (req, res) => {
       },
     };
 
-    const updates = actionMap[action];
-    if (!updates) {
+    if (!Object.prototype.hasOwnProperty.call(actionMap, action)) {
       throw new ValidationError("Invalid action");
+    }
+    const updates = actionMap[action];
+
+    const currentDoctor = await Doctor.findById(doctorId);
+    if (!currentDoctor) throw new NotFoundError("Doctor not found");
+
+    const currentVerificationStatus = currentDoctor.verificationStatus || "approved";
+    const currentStatus = currentDoctor.status || "active";
+    if (!updates.allowedFrom.includes(currentVerificationStatus) ||
+      (updates.requiredStatus && currentStatus !== updates.requiredStatus) ||
+      (typeof updates.requiredAvailability === "boolean" &&
+        currentDoctor.isAvailable !== updates.requiredAvailability)) {
+      throw new ConflictError(`Cannot ${action} a ${currentVerificationStatus} ${currentStatus} doctor`);
     }
 
     const updateFields = {
       status: updates.status,
       isAvailable: updates.isAvailable,
+      ...(updates.verificationStatus
+        ? { verificationStatus: updates.verificationStatus }
+        : {}),
     };
+    const stateFilter = {
+      _id: currentDoctor._id,
+      status: currentStatus === "active" ? { $in: ["active", null] } : currentStatus,
+      isAvailable: currentDoctor.isAvailable === true ? { $in: [true, null] } : currentDoctor.isAvailable,
+      verificationStatus: currentVerificationStatus === "approved"
+        ? { $in: ["approved", null] }
+        : currentVerificationStatus,
+    };
+    const result = await Doctor.updateOne(
+      stateFilter,
+      { $set: updateFields },
+      { runValidators: true }
+    );
 
-    if (updates.verificationStatus) {
-      updateFields.verificationStatus = updates.verificationStatus;
+    if (result.matchedCount !== 1) {
+      throw new ConflictError("Doctor status changed before this action completed");
     }
-
-    const doctor = await Doctor.findByIdAndUpdate(
-      doctorId,
-      {
-        $set: updateFields,
-      },
-      { new: true, runValidators: true }
-    ).populate("user", "name email role");
-
-    if (!doctor) {
-      throw new NotFoundError("Doctor not found");
-    }
+    const doctor = await Doctor.findById(doctorId).populate("user", "name email role");
 
     res.status(200).json({
       success: true,
@@ -235,11 +383,28 @@ export const updateDoctorApprovalStatus = asyncHandler(async (req, res) => {
 
 // GET ALL USERS (ADMIN ONLY)
 export const getAllUsers = asyncHandler(async (req, res) => {
-    const users = await User.find().select("name email role phone hospital profilePic createdAt updatedAt");
+    const { page, limit, skip, search } = getListOptions(req.query, 50);
+    const filter = search
+      ? { $or: [
+        { name: new RegExp(escapeRegex(search), "i") },
+        { email: new RegExp(escapeRegex(search), "i") },
+      ] }
+      : {};
+    const [totalUsers, users] = await Promise.all([
+      User.countDocuments(filter),
+      User.find(filter)
+        .select("name email role phone hospital profilePic createdAt updatedAt")
+        .sort({ createdAt: -1, _id: -1 })
+        .skip(skip)
+        .limit(limit),
+    ]);
 
     res.status(200).json({
       success: true,
-      totalUsers: users.length,
+      totalUsers,
+      page,
+      limit,
+      pages: Math.ceil(totalUsers / limit),
       users,
     });
 });
@@ -250,62 +415,75 @@ export const getAllUsers = asyncHandler(async (req, res) => {
 
 // GET DOCTORS ONLY
 export const getAllDoctors = asyncHandler(async (req, res) => {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const skip = (page - 1) * limit;
-    const searchQuery = req.query.search || "";
+    const { page, limit, skip, search } = getListOptions(req.query);
+    const searchPattern = search ? new RegExp(escapeRegex(search), "i") : null;
+    const pipeline = [
+      { $match: { role: "doctor" } },
+      {
+        $lookup: {
+          from: Doctor.collection.name,
+          localField: "_id",
+          foreignField: "user",
+          as: "doctorProfile",
+        },
+      },
+      { $unwind: { path: "$doctorProfile", preserveNullAndEmptyArrays: true } },
+    ];
 
-    // Build search filter for users
-    const userFilter = { role: "doctor" };
-    if (searchQuery) {
-      userFilter.$or = [
-        { name: new RegExp(searchQuery, "i") },
-        { email: new RegExp(searchQuery, "i") },
-      ];
+    if (searchPattern) {
+      pipeline.push({
+        $match: {
+          $or: [
+            { name: searchPattern },
+            { email: searchPattern },
+            { "doctorProfile.specialization": searchPattern },
+            { "doctorProfile.department": searchPattern },
+            { "doctorProfile.hospital": searchPattern },
+          ],
+        },
+      });
     }
 
-    // Get user IDs that match search
-    const matchingUsers = await User.find(userFilter).select("_id");
-    const userIds = matchingUsers.map((u) => u._id);
-
-    // Get doctor IDs that match specialty search
-    let doctorIds = [];
-    if (searchQuery) {
-      const matchingDoctors = await Doctor.find({
-        $or: [
-          { specialization: new RegExp(searchQuery, "i") },
-          { department: new RegExp(searchQuery, "i") },
-          { hospital: new RegExp(searchQuery, "i") },
-        ],
-      }).select("user");
-      doctorIds = matchingDoctors.map((d) => d.user);
-    }
-
-    // Combine IDs (user name match OR doctor specialty match)
-    const combinedIds = searchQuery
-      ? Array.from(new Set([...userIds, ...doctorIds]))
-      : userIds;
-
-    // Get total count
-    const total = combinedIds.length;
-
-    // Get paginated results with doctor details
-    const doctors = await User.find({ _id: { $in: combinedIds } })
-      .select("name email role phone hospital profilePic createdAt updatedAt")
-      .skip(skip)
-      .limit(limit)
-      .sort({ createdAt: -1 });
-
-    // Populate doctor details if needed
-    const doctorsWithDetails = await Promise.all(
-      doctors.map(async (user) => {
-        const doctorProfile = await Doctor.findOne({ user: user._id });
-        return {
-          ...user.toObject(),
-          doctorProfile,
-        };
-      })
+    pipeline.push(
+      { $sort: { createdAt: -1, _id: -1 } },
+      {
+        $facet: {
+          metadata: [{ $count: "total" }],
+          doctors: [
+            { $skip: skip },
+            { $limit: limit },
+            {
+              $project: {
+                name: 1,
+                email: 1,
+                role: 1,
+                phone: 1,
+                hospital: 1,
+                profilePic: 1,
+                createdAt: 1,
+                updatedAt: 1,
+                doctorProfile: {
+                  _id: "$doctorProfile._id",
+                  specialization: "$doctorProfile.specialization",
+                  department: "$doctorProfile.department",
+                  experience: "$doctorProfile.experience",
+                  mobileNo: "$doctorProfile.mobileNo",
+                  hospital: "$doctorProfile.hospital",
+                  profilePic: "$doctorProfile.profilePic",
+                  status: "$doctorProfile.status",
+                  verificationStatus: "$doctorProfile.verificationStatus",
+                  isAvailable: "$doctorProfile.isAvailable",
+                  totalAppointments: "$doctorProfile.totalAppointments",
+                },
+              },
+            },
+          ],
+        },
+      }
     );
+    const [result = { metadata: [], doctors: [] }] = await User.aggregate(pipeline);
+    const total = result.metadata[0]?.total || 0;
+    const doctors = result.doctors;
 
     res.status(200).json({
       success: true,
@@ -313,7 +491,7 @@ export const getAllDoctors = asyncHandler(async (req, res) => {
       page,
       limit,
       pages: Math.ceil(total / limit),
-      doctors: doctorsWithDetails,
+      doctors,
     });
 });
 
@@ -322,24 +500,28 @@ export const generatePlatformReport = asyncHandler(async (req, res) => {
       totalDoctors,
       pendingDoctors,
       approvedDoctors,
+      rejectedDoctors,
       suspendedDoctors,
       totalPatients,
       totalAppointments,
       completedAppointments,
       pendingAppointments,
       cancelledAppointments,
+      noShowAppointments,
     ] = await Promise.all([
       Doctor.countDocuments({}),
       Doctor.countDocuments({ verificationStatus: "pending" }),
       Doctor.countDocuments({
         $or: [{ verificationStatus: "approved" }, { verificationStatus: { $exists: false } }],
       }),
+      Doctor.countDocuments({ verificationStatus: "rejected" }),
       Doctor.countDocuments({ verificationStatus: "suspended" }),
       Patient.countDocuments({}),
       Appointment.countDocuments({}),
       Appointment.countDocuments({ status: "completed" }),
       Appointment.countDocuments({ status: "pending" }),
       Appointment.countDocuments({ status: "cancelled" }),
+      Appointment.countDocuments({ status: "no-show" }),
     ]);
 
     const report = {
@@ -348,6 +530,7 @@ export const generatePlatformReport = asyncHandler(async (req, res) => {
         total: totalDoctors,
         pending: pendingDoctors,
         approved: approvedDoctors,
+        rejected: rejectedDoctors,
         suspended: suspendedDoctors,
       },
       patients: {
@@ -358,6 +541,7 @@ export const generatePlatformReport = asyncHandler(async (req, res) => {
         completed: completedAppointments,
         pending: pendingAppointments,
         cancelled: cancelledAppointments,
+        noShow: noShowAppointments,
       },
     };
 
@@ -373,97 +557,80 @@ export const generatePlatformReport = asyncHandler(async (req, res) => {
 
 // DELETE USER (ADMIN ONLY)
 export const deleteUser = asyncHandler(async (req, res) => {
-    const user = await User.findByIdAndDelete(req.params.userId);
+    const user = await User.findById(req.params.userId);
 
     if (!user) {
       throw new NotFoundError("User not found");
     }
 
+    if (user.role === "admin") {
+      throw new ForbiddenError("Administrator accounts cannot be deleted from user management");
+    }
+
+    if (user.role === "doctor") {
+      const doctor = await Doctor.findOne({ user: user._id }).select("_id");
+      if (doctor && await Appointment.exists({ doctor: doctor._id })) {
+        throw new ConflictError("Doctor accounts with appointment history cannot be deleted; deactivate the doctor instead");
+      }
+      if (doctor) {
+        await Schedule.deleteMany({ doctor: doctor._id });
+        await Doctor.deleteOne({ _id: doctor._id });
+      }
+    }
+
+    if (user.role === "patient") {
+      const patient = await Patient.findOne({ user: user._id });
+      if (patient && await Appointment.exists({ patient: patient._id })) {
+        throw new ConflictError("Patient accounts with appointment history cannot be deleted");
+      }
+      const hasMedicalRecordData = patient && [
+        patient.medicalHistory,
+        patient.allergies,
+        patient.currentMedications,
+        patient.emergencyContact?.name,
+        patient.emergencyContact?.relationship,
+        patient.emergencyContact?.phone,
+        patient.insuranceDetails?.provider,
+        patient.insuranceDetails?.policyNumber,
+        patient.insuranceDetails?.groupNumber,
+      ].some((value) => typeof value === "string" && value.trim().length > 0);
+      if (hasMedicalRecordData) {
+        throw new ConflictError("Patient accounts with medical record data cannot be deleted");
+      }
+      if (patient) await Patient.deleteOne({ _id: patient._id });
+    }
+
+    await User.deleteOne({ _id: user._id });
     res.status(200).json({
       success: true,
-      message: "User deleted successfully",
+      message: "User and unreferenced profile records deleted successfully",
     });
 });
 
 
 
 // ===================== ADMIN DASHBOARD STATS =====================
-
-const parseTimeToMinutes = (timeValue) => {
-  // expects "h:mm AM/PM" like "9:30 AM"
-  if (!timeValue) return null;
-  // Validate format using regex
-  const match = String(timeValue).match(/^(\d{1,2}):(\d{2})\s(AM|PM)$/i);
-
-  if (!match) return null;
-
-  let hours = Number(match[1]);
-  const minutes = Number(match[2]);
-  const period = match[3].toUpperCase();
-
-  // Convert to 24-hour format
-  if (period === "PM" && hours !== 12) hours += 12;
-  if (period === "AM" && hours === 12) hours = 0;
-
-  return hours * 60 + minutes;
-};
-
-
-
-// Helper to get start and end of current day
-const getTodayRange = () => {
-  const now = new Date();
-  const startOfDay = new Date(now);
-  startOfDay.setHours(0, 0, 0, 0);
-
-  const endOfDay = new Date(now);
-  endOfDay.setHours(23, 59, 59, 999);
-
-  return { startOfDay, endOfDay };
-};
-
-
-
 // GET ADMIN DASHBOARD STATS
 export const getAdminDashboardStats = asyncHandler(async (req, res) => {
-    const { startOfDay, endOfDay } = getTodayRange();
-
-    const [doctorsCount, patientsCount, appointmentsToday] = await Promise.all([
-      User.countDocuments({ role: "doctor" }),
+    const { startOfDay, startOfTomorrow } = getTodayRange();
+    const todayAppointments = { appointmentDate: { $gte: startOfDay, $lt: startOfTomorrow } };
+    const [doctorsCount, patientsCount, appointmentsToday, durationResult] = await Promise.all([
+      Doctor.countDocuments({}),
       Patient.countDocuments({}),
-      Appointment.find({
-        appointmentDate: { $gte: startOfDay, $lte: endOfDay },
-        status: { $ne: "cancelled" },
-      }).select("startTime endTime status"),
+      Appointment.countDocuments(todayAppointments),
+      Appointment.aggregate(buildAppointmentDurationPipeline({
+        ...todayAppointments,
+        status: "completed",
+      })),
     ]);
 
-    // Average consultation time from completed appointments today
-    const completedToday = appointmentsToday.filter((a) => a.status === "completed");
-
-    const durations = completedToday
-      .map((a) => {
-        const startMins = parseTimeToMinutes(a.startTime);
-        const endMins = parseTimeToMinutes(a.endTime);
-        if (startMins == null || endMins == null) return null;
-        const diff = endMins - startMins;
-        return diff >= 0 ? diff : null;
-      })
-      .filter((v) => typeof v === "number");
-
-    const avgMinutes =
-      durations.length > 0
-        ? Math.round(durations.reduce((sum, v) => sum + v, 0) / durations.length)
-        : 0;
-
-
-    // Send response
     res.status(200).json({
       success: true,
       stats: {
         totalPatients: patientsCount,
         totalDoctors: doctorsCount,
-        appointmentsToday: appointmentsToday.length,
-        avgWaitTimeMinutes: avgMinutes,
+        appointmentsToday,
+        avgAppointmentDurationMinutes: Math.round(durationResult[0]?.average || 0),
       },
     });
 });
@@ -471,128 +638,101 @@ export const getAdminDashboardStats = asyncHandler(async (req, res) => {
 // ===================== ADMIN ANALYTICS =====================
 
 export const getAdminAnalytics = asyncHandler(async (req, res) => {
-    // Get ALL appointments with status + timing (for avg wait time)
-    const appointmentsAllTime = await Appointment.find({})
-      .select("status startTime endTime doctor");
+    const { startOfDay: todayStart, startOfTomorrow } = getTodayRange();
+    const weeklyStart = new Date(todayStart);
+    weeklyStart.setDate(weeklyStart.getDate() - 6);
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
-    // Count by status (all-time)
-    const completedToday = appointmentsAllTime.filter((a) => a.status === "completed").length;
-    const pendingToday = appointmentsAllTime.filter((a) => a.status === "pending").length;
-    const cancelledToday = appointmentsAllTime.filter((a) => a.status === "cancelled").length;
-
-    // Calculate average wait time from completed appointments (all-time)
-    const completedAppointments = appointmentsAllTime.filter((a) => a.status === "completed");
-    const durations = completedAppointments
-      .map((a) => {
-        const startMins = parseTimeToMinutes(a.startTime);
-        const endMins = parseTimeToMinutes(a.endTime);
-        if (startMins == null || endMins == null) return null;
-        const diff = endMins - startMins;
-        return diff >= 0 ? diff : null;
-      })
-      .filter((v) => typeof v === "number");
-
-    const avgWaitTimeMinutes = durations.length > 0
-      ? Math.round(durations.reduce((sum, v) => sum + v, 0) / durations.length)
-      : 0;
-
-    // Get appointments by doctor (all time for performance metric)
-    // Appointment.doctor stores a Doctor _id (ref: "Doctor"), and Doctor.user stores the User _id.
-    const appointmentsByDoctor = await Appointment.aggregate([
-      {
-        $group: {
-          _id: "$doctor",
-          count: { $sum: 1 },
-        },
-      },
-      {
-        $lookup: {
-          from: "doctors",
-          localField: "_id",
-          foreignField: "_id",
-          as: "doctorInfo",
-        },
-      },
-      { $unwind: { path: "$doctorInfo", preserveNullAndEmptyArrays: true } },
-      {
-        $lookup: {
-          from: "users",
-          localField: "doctorInfo.user",
-          foreignField: "_id",
-          as: "userInfo",
-        },
-      },
-      {
-        $project: {
-          _id: 1,
-          count: 1,
-          doctorName: { $arrayElemAt: ["$userInfo.name", 0] },
-        },
-      },
-      {
-        $sort: { count: -1 },
-      },
-      {
-        $limit: 7,
-      },
-    ]);
-
-    // Get weekly appointments (last 7 days) broken down by day
-    const sevenDaysAgo = new Date();
-    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-
-    const weeklyAppointments = await Appointment.aggregate([
-      {
-        $match: {
-          appointmentDate: { $gte: sevenDaysAgo },
-        },
-      },
-      {
-        $group: {
-          _id: {
-            $let: {
-              vars: { dow: { $dayOfWeek: "$appointmentDate" } },
-              in: {
-                $arrayElemAt: [
-                  ["", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
-                  "$$dow"
-                ]
-              }
-            }
+    const [
+      statusCounts,
+      durationResult,
+      doctorPerformance,
+      weeklyCounts,
+    ] = await Promise.all([
+      Appointment.aggregate([
+        { $group: { _id: "$status", count: { $sum: 1 } } },
+      ]),
+      Appointment.aggregate(buildAppointmentDurationPipeline({ status: "completed" })),
+      Appointment.aggregate([
+        { $group: { _id: "$doctor", appointments: { $sum: 1 } } },
+        { $sort: { appointments: -1, _id: 1 } },
+        { $limit: 7 },
+        {
+          $lookup: {
+            from: Doctor.collection.name,
+            localField: "_id",
+            foreignField: "_id",
+            as: "doctor",
           },
-          count: { $sum: 1 },
         },
-      },
-      {
-        $sort: { _id: 1 },
-      },
+        { $unwind: { path: "$doctor", preserveNullAndEmptyArrays: true } },
+        {
+          $lookup: {
+            from: User.collection.name,
+            localField: "doctor.user",
+            foreignField: "_id",
+            as: "user",
+          },
+        },
+        {
+          $project: {
+            _id: 0,
+            name: { $ifNull: [{ $arrayElemAt: ["$user.name", 0] }, "Unknown"] },
+            appointments: 1,
+          },
+        },
+      ]),
+      Appointment.aggregate([
+        {
+          $match: {
+            appointmentDate: { $gte: weeklyStart, $lt: startOfTomorrow },
+          },
+        },
+        {
+          $group: {
+            _id: {
+              $dateToString: {
+                format: "%Y-%m-%d",
+                date: "$appointmentDate",
+                timezone: timeZone,
+              },
+            },
+            appointments: { $sum: 1 },
+          },
+        },
+      ]),
     ]);
 
-    // Format weekly appointments for chart
-    const weeklyData = weeklyAppointments.map((item) => ({
-      name: item._id,
-      appointments: item.count,
-    }));
-
-    // Format doctor performance for chart
-    const doctorPerformance = appointmentsByDoctor.map((doc) => ({
-      name: doc.doctorName || "Unknown",
-      patients: doc.count,
-    }));
+    const countsByStatus = new Map(statusCounts.map(({ _id, count }) => [_id, count]));
+    const weeklyCountsByDate = new Map(weeklyCounts.map(({ _id, appointments }) => [_id, appointments]));
+    const weeklyData = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(weeklyStart);
+      date.setDate(weeklyStart.getDate() + index);
+      const key = formatLocalDateKey(date);
+      return {
+        date: key,
+        name: date.toLocaleDateString("en-US", { weekday: "short" }),
+        appointments: weeklyCountsByDate.get(key) || 0,
+      };
+    });
 
     res.status(200).json({
       success: true,
       analytics: {
         stats: {
-          // Frontend still calls these “Today”, but they are now all-time (till now)
-          appointmentsToday: appointmentsAllTime.length,
-          completedToday,
-          pendingToday,
-          cancelledToday,
-          avgWaitTimeMinutes,
+          totalAppointments: [...countsByStatus.values()].reduce((sum, count) => sum + count, 0),
+          completedAppointments: countsByStatus.get("completed") || 0,
+          pendingAppointments: countsByStatus.get("pending") || 0,
+          confirmedAppointments: countsByStatus.get("confirmed") || 0,
+          cancelledAppointments: countsByStatus.get("cancelled") || 0,
+          noShowAppointments: countsByStatus.get("no-show") || 0,
+          avgAppointmentDurationMinutes: Math.round(durationResult[0]?.average || 0),
         },
         weeklyAppointments: weeklyData,
-        doctorPerformance,
+        doctorPerformance: doctorPerformance.map((doctor) => ({
+          name: doctor.name || "Unknown",
+          appointments: doctor.appointments,
+        })),
       },
     });
 });

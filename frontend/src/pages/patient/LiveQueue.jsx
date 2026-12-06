@@ -20,45 +20,63 @@ const getStatusStyle = (status) => {
 const LiveQueue = () => {
   const navigate = useNavigate();
   const [queue, setQueue] = useState([]);
+  const [queueStatus, setQueueStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const fetchStatus = async () => {
-    try {
-      setError("");
-      setLoading(true);
-      const data = await authService.getLiveQueueStatus();
-      const nextQueue = Array.isArray(data?.queue) ? data.queue : [];
-      setQueue(nextQueue);
-    } catch (err) {
-      setError(err?.response?.data?.message || "Failed to load live queue");
-      setQueue([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchStatus();
+    let active = true;
+    let requestInFlight = false;
+    let refreshPending = false;
+    let timer = null;
+    const fetchStatus = async () => {
+      if (!active) return;
+      if (requestInFlight) {
+        refreshPending = true;
+        return;
+      }
 
-    const id = window.setInterval(() => {
-      // keep REST fallback to ensure functionality never decreases
-      fetchStatus();
-    }, REFRESH_MS);
+      requestInFlight = true;
+      try {
+        const data = await authService.getLiveQueueStatus();
+        if (active) {
+          setQueueStatus(data);
+          setQueue(Array.isArray(data?.queue) ? data.queue : []);
+          setError("");
+        }
+      } catch (err) {
+        if (active) setError(err?.response?.data?.message || "Failed to load live queue");
+      } finally {
+        requestInFlight = false;
+        if (active) {
+          setLoading(false);
+          if (refreshPending) {
+            refreshPending = false;
+            void fetchStatus();
+          } else {
+            timer = window.setTimeout(fetchStatus, REFRESH_MS);
+          }
+        }
+      }
+    };
 
-    // WS tick is optional; if it fails, polling keeps it working.
+    void fetchStatus();
     let socket = null;
     try {
       socket = createLiveQueueSocket({
-        onTick: () => fetchStatus(),
+        onTick: () => {
+          if (timer) window.clearTimeout(timer);
+          void fetchStatus();
+        },
         onError: () => {},
       });
-    } catch {
-      // ignore
+    } catch (error) {
+      console.error("Live queue socket unavailable", error?.name || "UnknownError");
     }
 
     return () => {
-      window.clearInterval(id);
+      active = false;
+      if (timer) window.clearTimeout(timer);
       socket?.close?.();
     };
   }, []);
@@ -97,7 +115,7 @@ const LiveQueue = () => {
         </header>
 
         <section className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start sm:mb-8">
-        <LiveQueueCard />
+        <LiveQueueCard queueStatus={queueStatus} loading={loading} error={error} />
 
         <section className="glass-card overflow-hidden rounded-3xl lg:col-span-2">
           <div className="flex flex-col gap-3 border-b border-indigo-100/70 bg-white/50 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
@@ -145,7 +163,7 @@ const LiveQueue = () => {
                     key={item.tokenNumber || `${item.patientName}-${index}`}
                     item={{
                       token: item.tokenNumber || "--",
-                      name: item.patientName || "--",
+                      name: "Patient",
                       status: item.status || "Waiting",
                     }}
                     index={index}
@@ -158,7 +176,7 @@ const LiveQueue = () => {
         </section>
         </section>
 
-        <QueueSummary />
+        <QueueSummary queueStatus={queueStatus} loading={loading} error={error} />
         {/* <LiveQueueNotification /> */}
         <ImportantInstructions />
       </main>

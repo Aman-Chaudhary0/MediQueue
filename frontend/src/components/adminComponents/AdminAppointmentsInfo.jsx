@@ -1,36 +1,50 @@
 import React from "react";
-import { CalendarDays, CheckCircle2, Clock3, XCircle } from "lucide-react";
+import { AlertCircle, CalendarDays, CheckCircle2, Clock3, ShieldCheck, XCircle } from "lucide-react";
 
 const AdminAppointmentsInfo = ({ analytics, loading }) => {
   const stats = analytics?.stats || {};
   const cards = [
     {
       label: "Total appointments",
-      value: stats.appointmentsToday,
+      value: stats.totalAppointments,
       icon: <CalendarDays size={20} />,
       styles: "bg-indigo-50 text-indigo-700",
       accent: "text-indigo-700",
     },
     {
       label: "Completed",
-      value: stats.completedToday,
+      value: stats.completedAppointments,
       icon: <CheckCircle2 size={20} />,
       styles: "bg-emerald-50 text-emerald-700",
       accent: "text-emerald-700",
     },
     {
       label: "Pending",
-      value: stats.pendingToday,
+      value: stats.pendingAppointments,
       icon: <Clock3 size={20} />,
       styles: "bg-amber-50 text-amber-700",
       accent: "text-amber-700",
     },
     {
+      label: "Confirmed",
+      value: stats.confirmedAppointments,
+      icon: <ShieldCheck size={20} />,
+      styles: "bg-cyan-50 text-cyan-700",
+      accent: "text-cyan-700",
+    },
+    {
       label: "Cancelled",
-      value: stats.cancelledToday,
+      value: stats.cancelledAppointments,
       icon: <XCircle size={20} />,
       styles: "bg-rose-50 text-rose-700",
       accent: "text-rose-700",
+    },
+    {
+      label: "No-show",
+      value: stats.noShowAppointments,
+      icon: <AlertCircle size={20} />,
+      styles: "bg-orange-50 text-orange-700",
+      accent: "text-orange-700",
     },
   ];
 
@@ -42,7 +56,7 @@ const AdminAppointmentsInfo = ({ analytics, loading }) => {
           <p className="mt-0.5 text-xs text-slate-500">All-time totals across the platform</p>
         </div>
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-6">
         {cards.map(({ label, value, icon, styles, accent }) => (
           <article
             key={label}

@@ -22,6 +22,7 @@ export async function sendMail({ to, subject, text, html }) {
           "api-key": process.env.BREVO_API_KEY,
           "Content-Type": "application/json",
         },
+        timeout: 10000,
       }
     );
 

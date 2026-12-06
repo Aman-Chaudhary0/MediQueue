@@ -114,14 +114,29 @@ export const updatePatient = asyncHandler(async (req, res) => {
 
     // Build patient updates from request body (frontend sends: age, fullname, gender, mobileno, and profile fields)
     const patientUpdates = {};
-    if (typeof req.body.age !== "undefined") patientUpdates.age = req.body.age;
+    if (typeof req.body.age !== "undefined" && req.body.age !== "") {
+      patientUpdates.age = Number(req.body.age);
+    }
     if (typeof req.body.gender !== "undefined") patientUpdates.gender = req.body.gender;
     if (typeof req.body.mobileno !== "undefined") patientUpdates.mobileNo = req.body.mobileno;
+    else if (typeof req.body.mobileNo !== "undefined") patientUpdates.mobileNo = req.body.mobileNo;
     if (typeof req.body.medicalHistory !== "undefined") patientUpdates.medicalHistory = req.body.medicalHistory;
     if (typeof req.body.allergies !== "undefined") patientUpdates.allergies = req.body.allergies;
     if (typeof req.body.currentMedications !== "undefined") patientUpdates.currentMedications = req.body.currentMedications;
-    if (typeof req.body.emergencyContact !== "undefined") patientUpdates.emergencyContact = req.body.emergencyContact;
-    if (typeof req.body.insuranceDetails !== "undefined") patientUpdates.insuranceDetails = req.body.insuranceDetails;
+    if (req.body.emergencyContact) {
+      for (const field of ["name", "relationship", "phone"]) {
+        if (typeof req.body.emergencyContact[field] !== "undefined") {
+          patientUpdates[`emergencyContact.${field}`] = req.body.emergencyContact[field];
+        }
+      }
+    }
+    if (req.body.insuranceDetails) {
+      for (const field of ["provider", "policyNumber", "groupNumber"]) {
+        if (typeof req.body.insuranceDetails[field] !== "undefined") {
+          patientUpdates[`insuranceDetails.${field}`] = req.body.insuranceDetails[field];
+        }
+      }
+    }
 
     // Update profile pic if a file is provided
     if (req.file) {
@@ -134,11 +149,11 @@ export const updatePatient = asyncHandler(async (req, res) => {
 
     // Apply updates
     if (Object.keys(patientUpdates).length > 0) {
-      await Patient.updateOne({ _id: patient._id }, { $set: patientUpdates });
+      await Patient.updateOne({ _id: patient._id }, { $set: patientUpdates }, { runValidators: true });
     }
 
     if (Object.keys(userUpdates).length > 0) {
-      await User.updateOne({ _id: patient.user }, { $set: userUpdates });
+      await User.updateOne({ _id: patient.user }, { $set: userUpdates }, { runValidators: true });
     }
 
     const updatedPatient = await Patient.findById(patient._id).populate("user", "name email");

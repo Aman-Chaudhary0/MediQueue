@@ -1,5 +1,7 @@
 import Doctor from "../models/docter.model.js";
 import User from "../models/user.model.js";
+import Appointment from "../models/appointment.model.js";
+import Schedule from "../models/Schedule.model.js";
 import mongoose from "mongoose";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { uploadImageToImageKit } from "../utils/uploadImage.js";
@@ -42,10 +44,10 @@ export const createDoctorProfile = asyncHandler(async (req, res) => {
       !userId ||
       !specialization ||
       !department ||
-      !experience ||
+      experience == null ||
       !mobileNo ||
       !hospital ||
-      !consultationFee
+      consultationFee == null
     ) {
       throw new ValidationError("Please provide all required fields");
     }
@@ -78,6 +80,9 @@ export const createDoctorProfile = asyncHandler(async (req, res) => {
       qualifications,
       bio,
       profilePic,
+      status: "inactive",
+      isAvailable: false,
+      verificationStatus: "pending",
     });
 
     // Populate user data
@@ -264,19 +269,39 @@ export const updateDoctorStatus = asyncHandler(async (req, res) => {
     const { doctorId } = req.params;
     const { status } = req.body;
 
-    if (!["active", "inactive", "on-leave"].includes(status)) {
-      throw new ValidationError("Invalid status. Must be 'active', 'inactive', or 'on-leave'");
+    const currentDoctor = await Doctor.findById(doctorId);
+    if (!currentDoctor) throw new NotFoundError("Doctor not found");
+
+    const verificationStatus = currentDoctor.verificationStatus || "approved";
+    if (status !== "inactive" && verificationStatus !== "approved") {
+      throw new ConflictError("Only approved doctors can be activated or placed on leave");
     }
 
-    const doctor = await Doctor.findByIdAndUpdate(
-      doctorId,
-      { status },
-      { new: true }
-    ).populate("user", "name email");
+    const currentStatus = currentDoctor.status || "active";
+    const result = await Doctor.updateOne(
+      {
+        _id: currentDoctor._id,
+        status: currentStatus === "active" ? { $in: ["active", null] } : currentStatus,
+        verificationStatus: verificationStatus === "approved"
+          ? { $in: ["approved", null] }
+          : verificationStatus,
+        isAvailable: currentDoctor.isAvailable === true
+          ? { $in: [true, null] }
+          : currentDoctor.isAvailable,
+      },
+      {
+        $set: {
+          status,
+          isAvailable: status === "active",
+        },
+      },
+      { runValidators: true }
+    );
 
-    if (!doctor) {
-      throw new NotFoundError("Doctor not found");
+    if (result.matchedCount !== 1) {
+      throw new ConflictError("Doctor status changed before this action completed");
     }
+    const doctor = await Doctor.findById(doctorId).populate("user", "name email");
 
     res.status(200).json({
       success: true,
@@ -292,15 +317,19 @@ export const updateDoctorStatus = asyncHandler(async (req, res) => {
 export const deleteDoctor = asyncHandler(async (req, res) => {
     const { doctorId } = req.params;
 
-    const doctor = await Doctor.findByIdAndDelete(doctorId);
+    const doctor = await Doctor.findById(doctorId);
+    if (!doctor) throw new NotFoundError("Doctor not found");
 
-    if (!doctor) {
-      throw new NotFoundError("Doctor not found");
+    if (await Appointment.exists({ doctor: doctor._id })) {
+      throw new ConflictError("Doctors with appointment history cannot be deleted; deactivate the doctor instead");
     }
 
+    await Schedule.deleteMany({ doctor: doctor._id });
+    await Doctor.deleteOne({ _id: doctor._id });
+    await User.deleteOne({ _id: doctor.user, role: "doctor" });
     res.status(200).json({
       success: true,
-      message: "Doctor deleted successfully",
+      message: "Doctor and unreferenced profile records deleted successfully",
     });
 });
 

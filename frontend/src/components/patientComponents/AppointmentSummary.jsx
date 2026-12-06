@@ -1,11 +1,13 @@
 import { CalendarCheck, CheckCircle2, CircleDollarSign, Clock3, MapPin, UserRound } from 'lucide-react'
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import authService from '../../api/authService'
 
-const AppointmentSummary = ({ selectedDoctor, selectedDate, selectedSlot }) => {
+const AppointmentSummary = ({ selectedDoctor, selectedDate, selectedSlot, onBookingConflict }) => {
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState('')
     const [success, setSuccess] = useState('')
+    const [bookingComplete, setBookingComplete] = useState(false)
+    const submissionInProgress = useRef(false)
 
     const canBook = selectedDoctor && selectedDate && selectedSlot
 
@@ -14,30 +16,40 @@ const AppointmentSummary = ({ selectedDoctor, selectedDate, selectedSlot }) => {
     }
 
     const handleBookAppointment = async () => {
+        if (submissionInProgress.current || bookingComplete) return
+
         try {
             if (!canBook) {
                 setError('Please select a doctor, date, and time slot first.')
                 return
             }
 
+            submissionInProgress.current = true
             setLoading(true)
             setError('')
             setSuccess('')
 
-            await authService.bookAppointment(
+            const response = await authService.bookAppointment(
                 selectedDoctor._id,
-                selectedDate.toISOString(),
+                selectedDate,
                 selectedSlot.startTime,
                 selectedSlot.endTime,
                 '',
                 ''
             )
 
-            setSuccess('Appointment booked successfully.')
-            navigateToDashboard()
+            setBookingComplete(true)
+            setSuccess(
+                response?.notificationStatus === 'failed'
+                    ? 'Appointment booked, but the confirmation email could not be delivered.'
+                    : 'Appointment booked successfully.'
+            )
+            window.setTimeout(navigateToDashboard, 800)
         } catch (err) {
             setError(err?.response?.data?.message || 'Failed to book appointment')
+            if (err?.response?.status === 409) onBookingConflict?.()
         } finally {
+            submissionInProgress.current = false
             setLoading(false)
         }
     }
@@ -112,7 +124,7 @@ const AppointmentSummary = ({ selectedDoctor, selectedDate, selectedSlot }) => {
             <button
                 type='button'
                 onClick={handleBookAppointment}
-                disabled={!canBook || loading}
+                disabled={!canBook || loading || bookingComplete}
                 aria-busy={loading}
                 className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-semibold text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
                     !canBook || loading

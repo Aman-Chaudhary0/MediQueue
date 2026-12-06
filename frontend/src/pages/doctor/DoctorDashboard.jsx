@@ -7,6 +7,13 @@ import TodaySchedule from '../../components/doctorComponents/TodaySchedule';
 import authService from '../../api/authService';
 
 const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const emptyMedication = () => ({
+    medicationName: '',
+    dosage: '',
+    frequency: '',
+    duration: '',
+    instructions: '',
+})
 
 const DoctorDashboard = () => {
     const [upcomingPatients, setUpcomingPatients] = useState([])
@@ -30,6 +37,11 @@ const DoctorDashboard = () => {
     const [actionError, setActionError] = useState('')
     const [notesAppointment, setNotesAppointment] = useState(null)
     const [consultationNotes, setConsultationNotes] = useState('')
+    const [diagnosis, setDiagnosis] = useState('')
+    const [prescription, setPrescription] = useState('')
+    const [prescribedMedications, setPrescribedMedications] = useState([])
+    const [followUpRequired, setFollowUpRequired] = useState(false)
+    const [followUpNotes, setFollowUpNotes] = useState('')
 
     const fetchUpcomingPatients = useCallback(async () => {
         try {
@@ -127,6 +139,14 @@ const DoctorDashboard = () => {
                 token: appointment?.tokenNumber || '--',
                 name: appointment?.patient?.user?.name || 'Patient',
                 notes: appointment?.consultationNotes || '',
+                diagnosis: appointment?.diagnosis || '',
+                prescription: appointment?.prescription || '',
+                prescribedMedications: Array.isArray(appointment?.prescribedMedications)
+                    ? appointment.prescribedMedications
+                    : [],
+                followUpRequired: Boolean(appointment?.followUpRequired),
+                followUpNotes: appointment?.followUpNotes || '',
+                lifecycleStatus: appointment?.status,
                 status:
                     appointment?.status === 'completed'
                         ? 'completed'
@@ -267,12 +287,24 @@ const DoctorDashboard = () => {
     const handleOpenNotes = (appointment) => {
         setNotesAppointment(appointment)
         setConsultationNotes(appointment?.notes || '')
+        setDiagnosis(appointment?.diagnosis || '')
+        setPrescription(appointment?.prescription || '')
+        setPrescribedMedications(
+            appointment?.prescribedMedications?.length
+                ? appointment.prescribedMedications.map((medication) => ({
+                    ...emptyMedication(),
+                    ...medication,
+                }))
+                : [emptyMedication()]
+        )
+        setFollowUpRequired(Boolean(appointment?.followUpRequired))
+        setFollowUpNotes(appointment?.followUpNotes || '')
         setActionError('')
         setActionMessage('')
     }
 
     const handleSaveNotes = async () => {
-        if (!notesAppointment) return
+        if (!notesAppointment || actionLoading || notesAppointment.status !== 'active') return
 
         try {
             setActionLoading(true)
@@ -281,9 +313,21 @@ const DoctorDashboard = () => {
 
             await authService.addConsultationNotes(notesAppointment.id, {
                 consultationNotes,
+                diagnosis,
+                prescription,
+                prescribedMedications: prescribedMedications.filter((medication) =>
+                    Object.values(medication).some((value) => value.trim())
+                ),
+                followUpRequired,
+                followUpNotes,
             })
             setNotesAppointment(null)
             setConsultationNotes('')
+            setDiagnosis('')
+            setPrescription('')
+            setPrescribedMedications([])
+            setFollowUpRequired(false)
+            setFollowUpNotes('')
             setActionMessage('Consultation notes saved.')
             await refreshAppointmentsAfterAction()
         } catch (err) {
@@ -292,6 +336,18 @@ const DoctorDashboard = () => {
             setActionLoading(false)
         }
     }
+
+    const updateMedication = (index, field, value) => {
+        setPrescribedMedications((medications) =>
+            medications.map((medication, medicationIndex) =>
+                medicationIndex === index
+                    ? { ...medication, [field]: value }
+                    : medication
+            )
+        )
+    }
+
+    const isConsultationReadOnly = notesAppointment?.lifecycleStatus === 'completed'
 
     return (
         <main className="min-h-screen bg-slate-50">
@@ -556,37 +612,159 @@ const DoctorDashboard = () => {
 
             {notesAppointment ? (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="consultation-notes-title">
-                    <div className="w-full max-w-lg rounded-3xl border border-white/60 bg-white p-5 shadow-2xl sm:p-6">
-                        <h3 id="consultation-notes-title" className="text-lg font-bold text-slate-900">Consultation notes</h3>
+                    <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/60 bg-white p-5 shadow-2xl sm:p-6">
+                        <h3 id="consultation-notes-title" className="text-lg font-bold text-slate-900">
+                            {isConsultationReadOnly ? 'Consultation details' : 'Record consultation'}
+                        </h3>
                         <p className="mt-1 text-sm text-slate-500">
                             {notesAppointment.name} - {notesAppointment.token}
                         </p>
 
-                        <textarea
-                            value={consultationNotes}
-                            onChange={(e) => setConsultationNotes(e.target.value)}
-                            rows={6}
-                            aria-label="Consultation notes"
-                            className="mt-4 w-full resize-y rounded-xl border border-slate-200 p-3 text-sm text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100"
-                            placeholder="Write consultation notes…"
-                        />
+                        {actionError && (
+                            <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                                {actionError}
+                            </p>
+                        )}
+
+                        <div className="mt-4 space-y-4">
+                            <label className="block text-sm font-medium text-slate-700">
+                                Consultation notes
+                                <textarea
+                                    value={consultationNotes}
+                                    onChange={(e) => setConsultationNotes(e.target.value)}
+                                    rows={4}
+                                    maxLength={2000}
+                                    readOnly={isConsultationReadOnly}
+                                    className="mt-1 w-full resize-y rounded-xl border border-slate-200 p-3 text-sm text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100 read-only:bg-slate-50"
+                                    placeholder="Enter consultation notes"
+                                />
+                            </label>
+
+                            <label className="block text-sm font-medium text-slate-700">
+                                Diagnosis
+                                <textarea
+                                    value={diagnosis}
+                                    onChange={(e) => setDiagnosis(e.target.value)}
+                                    rows={2}
+                                    maxLength={1000}
+                                    readOnly={isConsultationReadOnly}
+                                    className="mt-1 w-full resize-y rounded-xl border border-slate-200 p-3 text-sm text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100 read-only:bg-slate-50"
+                                    placeholder="Enter diagnosis, if recorded"
+                                />
+                            </label>
+
+                            <label className="block text-sm font-medium text-slate-700">
+                                Prescription notes
+                                <textarea
+                                    value={prescription}
+                                    onChange={(e) => setPrescription(e.target.value)}
+                                    rows={2}
+                                    maxLength={2000}
+                                    readOnly={isConsultationReadOnly}
+                                    className="mt-1 w-full resize-y rounded-xl border border-slate-200 p-3 text-sm text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100 read-only:bg-slate-50"
+                                    placeholder="Optional prescription instructions"
+                                />
+                            </label>
+
+                            <fieldset className="space-y-3 rounded-xl border border-slate-200 p-3">
+                                <legend className="px-1 text-sm font-semibold text-slate-700">Medication details</legend>
+                                {prescribedMedications.map((medication, index) => (
+                                    <div key={index} className="space-y-3 rounded-lg bg-slate-50 p-3">
+                                        <div className="grid gap-3 sm:grid-cols-2">
+                                            {[
+                                                ['medicationName', 'Medication name'],
+                                                ['dosage', 'Dosage'],
+                                                ['frequency', 'Frequency'],
+                                                ['duration', 'Duration'],
+                                            ].map(([field, label]) => (
+                                                <label key={field} className="block text-xs font-medium text-slate-600">
+                                                    {label}
+                                                    <input
+                                                        value={medication[field]}
+                                                        onChange={(e) => updateMedication(index, field, e.target.value)}
+                                                        maxLength={field === 'medicationName' ? 200 : 100}
+                                                        readOnly={isConsultationReadOnly}
+                                                        className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 read-only:bg-slate-100"
+                                                    />
+                                                </label>
+                                            ))}
+                                        </div>
+                                        <label className="block text-xs font-medium text-slate-600">
+                                            Instructions
+                                            <input
+                                                value={medication.instructions}
+                                                onChange={(e) => updateMedication(index, 'instructions', e.target.value)}
+                                                maxLength={500}
+                                                readOnly={isConsultationReadOnly}
+                                                className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 read-only:bg-slate-100"
+                                            />
+                                        </label>
+                                        {!isConsultationReadOnly && prescribedMedications.length > 1 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setPrescribedMedications((items) => items.filter((_, itemIndex) => itemIndex !== index))}
+                                                className="text-xs font-semibold text-rose-600 hover:text-rose-700"
+                                            >
+                                                Remove medication
+                                            </button>
+                                        )}
+                                    </div>
+                                ))}
+                                {!isConsultationReadOnly && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setPrescribedMedications((items) => [...items, emptyMedication()])}
+                                        disabled={prescribedMedications.length >= 20}
+                                        className="text-sm font-semibold text-indigo-600 hover:text-indigo-700 disabled:opacity-50"
+                                    >
+                                        Add medication
+                                    </button>
+                                )}
+                            </fieldset>
+
+                            <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                                <input
+                                    type="checkbox"
+                                    checked={followUpRequired}
+                                    onChange={(e) => setFollowUpRequired(e.target.checked)}
+                                    disabled={isConsultationReadOnly}
+                                />
+                                Follow-up required
+                            </label>
+                            <label className="block text-sm font-medium text-slate-700">
+                                Follow-up notes
+                                <textarea
+                                    value={followUpNotes}
+                                    onChange={(e) => setFollowUpNotes(e.target.value)}
+                                    rows={2}
+                                    maxLength={1000}
+                                    readOnly={isConsultationReadOnly}
+                                    className="mt-1 w-full resize-y rounded-xl border border-slate-200 p-3 text-sm text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-100 read-only:bg-slate-50"
+                                />
+                            </label>
+                        </div>
 
                         <div className="mt-4 flex justify-end gap-3">
                             <button
                                 type="button"
-                                onClick={() => setNotesAppointment(null)}
+                                onClick={() => {
+                                    setNotesAppointment(null)
+                                    setActionError('')
+                                }}
                                 className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                             >
-                                Cancel
+                                {isConsultationReadOnly ? 'Close' : 'Cancel'}
                             </button>
-                            <button
-                                type="button"
-                                onClick={handleSaveNotes}
-                                disabled={actionLoading}
-                                className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-                            >
-                                {actionLoading ? 'Saving…' : 'Save notes'}
-                            </button>
+                            {!isConsultationReadOnly && (
+                                <button
+                                    type="button"
+                                    onClick={handleSaveNotes}
+                                    disabled={actionLoading}
+                                    className="rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                    {actionLoading ? 'Saving…' : 'Save consultation'}
+                                </button>
+                            )}
                         </div>
                     </div>
                 </div>

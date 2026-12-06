@@ -467,13 +467,13 @@ const PatientProfile = () => {
             <label className="block text-sm font-semibold text-slate-700">Allergies</label>
             <textarea
               value={allergies}
-              onChange={(e) => setAllergies(e.target.value.slice(0, 1000))}
+              onChange={(e) => setAllergies(e.target.value.slice(0, 500))}
               placeholder="e.g., Penicillin, Peanuts, Shellfish"
               className="mt-1.5 w-full resize-y rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-gray-800 shadow-sm transition placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-100"
               rows={2}
-              maxLength="1000"
+              maxLength="500"
             />
-            <div className="mt-1 text-right text-xs text-gray-400">{allergies.length}/1000 characters</div>
+            <div className="mt-1 text-right text-xs text-gray-400">{allergies.length}/500 characters</div>
           </div>
 
           {/* Current Medications */}
@@ -481,13 +481,13 @@ const PatientProfile = () => {
             <label className="block text-sm font-semibold text-slate-700">Current medications</label>
             <textarea
               value={currentMedications}
-              onChange={(e) => setCurrentMedications(e.target.value.slice(0, 2000))}
+              onChange={(e) => setCurrentMedications(e.target.value.slice(0, 500))}
               placeholder="e.g., Metformin 500mg daily, Atorvastatin 20mg"
               className="mt-1.5 w-full resize-y rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-gray-800 shadow-sm transition placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-100"
               rows={3}
-              maxLength="2000"
+              maxLength="500"
             />
-            <div className="mt-1 text-right text-xs text-gray-400">{currentMedications.length}/2000 characters</div>
+            <div className="mt-1 text-right text-xs text-gray-400">{currentMedications.length}/500 characters</div>
           </div>
 
           {/* Emergency Contact Section */}

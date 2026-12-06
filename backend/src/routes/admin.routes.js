@@ -15,6 +15,9 @@ import {
 import { protect } from "../middlewares/auth.middleware.js";
 import { authorizeRoles } from "../middlewares/role.middleware.js";
 import {
+  validateAdminListQuery,
+  validateAdminUserId,
+  validateDoctorApprovalAction,
   validateDoctorOtpVerificationInput,
   validateDoctorRegistrationInput,
 } from "../middlewares/validationMiddleware.js";
@@ -56,6 +59,7 @@ router.get(
   protect,
   authenticatedApiRateLimiter,
   authorizeRoles("admin"),
+  validateAdminListQuery,
   getAllUsers
 );
 
@@ -65,6 +69,7 @@ router.get(
   protect,
   authenticatedApiRateLimiter,
   authorizeRoles("admin"),
+  validateAdminListQuery,
   getAllDoctors
 );
 
@@ -74,6 +79,7 @@ router.delete(
   protect,
   authenticatedApiRateLimiter,
   authorizeRoles("admin"),
+  validateAdminUserId,
   deleteUser
 );
 
@@ -83,6 +89,7 @@ router.patch(
   protect,
   authenticatedApiRateLimiter,
   authorizeRoles("admin"),
+  validateDoctorApprovalAction,
   updateDoctorApprovalStatus
 );
 

@@ -64,9 +64,12 @@ const AddDoctorForm = ({ isOpen, onClose, onSuccess }) => {
       const response = await authService.registerDoctor(formData.name, formData.email, formData.password)
       if (response.success) {
         const otp = response?.otp ? String(response.otp) : ''
+        const deliveryFailed = response.notificationStatus === 'failed' && !otp
+        const message = response.message || 'Check the doctor email for the OTP.'
+        setError(deliveryFailed ? message : '')
         setSuccess(otp
           ? 'Use the development code below to complete registration; email delivery is not required.'
-          : 'OTP sent to doctor email. Enter it below to complete registration.')
+          : deliveryFailed ? '' : message)
         setPendingEmail(response?.pendingDoctor?.email || formData.email)
         setDevelopmentOtp(otp)
         setOtpValue(otp); setOtpError(''); setOtpSuccess('')
@@ -196,7 +199,7 @@ const AddDoctorForm = ({ isOpen, onClose, onSuccess }) => {
                 <p className="mt-1 text-sm text-gray-600">
                   {developmentOtp
                     ? 'Use the development code below to verify this doctor.'
-                    : <>Enter the OTP sent to <span className="font-semibold">{pendingEmail}</span></>}
+                    : <>Enter the OTP sent to <span className="font-semibold">{pendingEmail}</span>. If it does not arrive, close this dialog and resend the invitation.</>}
                 </p>
               </div>
               <button type="button" onClick={() => { if (!otpLoading) setOtpOpen(false) }} className="text-gray-500 hover:text-gray-800">✕</button>
@@ -210,6 +213,9 @@ const AddDoctorForm = ({ isOpen, onClose, onSuccess }) => {
             )}
 
             <form className="mt-4 space-y-3" onSubmit={handleVerifyOtp} noValidate>
+              {error && (
+                <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{error}</div>
+              )}
               {otpError && (
                 <div className="rounded-md border border-red-400 bg-red-100 p-3 text-sm text-red-700">{otpError}</div>
               )}
@@ -231,6 +237,16 @@ const AddDoctorForm = ({ isOpen, onClose, onSuccess }) => {
               >
                 {otpLoading ? 'Verifying...' : 'Verify OTP'}
               </button>
+              {!developmentOtp && (
+                <button
+                  type="button"
+                  onClick={handleSendOtp}
+                  disabled={loading || otpLoading}
+                  className="w-full rounded-md border border-blue-200 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {loading ? 'Sending OTP...' : 'Resend OTP'}
+                </button>
+              )}
             </form>
           </div>
         </div>

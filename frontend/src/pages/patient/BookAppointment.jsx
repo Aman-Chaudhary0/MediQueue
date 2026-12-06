@@ -16,6 +16,7 @@ const BookAppointment = () => {
     const [selectedSlot, setSelectedSlot] = useState(null)
     const [slotsLoading, setSlotsLoading] = useState(false)
     const [slotsError, setSlotsError] = useState('')
+    const [slotRefreshKey, setSlotRefreshKey] = useState(0)
 
     const steps = [
         { number: 1, label: 'Choose doctor', complete: Boolean(selectedDoctor) },
@@ -25,8 +26,19 @@ const BookAppointment = () => {
     ]
 
     const activeStep = !selectedDoctor ? 1 : selectedSlot ? 4 : 2
+    const handleDoctorSelect = (doctor) => {
+        setSelectedSlot(null)
+        setSelectedDoctor(doctor)
+    }
+
+    const handleDateChange = (date) => {
+        setSelectedSlot(null)
+        setSelectedDate(date)
+    }
 
     useEffect(() => {
+        let isCurrentRequest = true
+
         const fetchAvailableSlots = async () => {
             try {
                 if (!selectedDoctor?._id || !selectedDate) {
@@ -41,22 +53,34 @@ const BookAppointment = () => {
 
                 const response = await authService.getAvailableSlots(
                     selectedDoctor._id,
-                    selectedDate.toISOString()
+                    selectedDate
                 )
 
-                setAvailableSlots(Array.isArray(response?.availableSlots) ? response.availableSlots : [])
-                setSelectedSlot(null)
+                if (isCurrentRequest) {
+                    setAvailableSlots(Array.isArray(response?.availableSlots) ? response.availableSlots : [])
+                    setSelectedSlot(null)
+                }
             } catch (err) {
-                setAvailableSlots([])
-                setSelectedSlot(null)
-                setSlotsError(err?.response?.data?.message || 'Failed to load available slots')
+                if (isCurrentRequest) {
+                    setAvailableSlots([])
+                    setSelectedSlot(null)
+                    setSlotsError(err?.response?.data?.message || 'Failed to load available slots')
+                }
             } finally {
-                setSlotsLoading(false)
+                if (isCurrentRequest) setSlotsLoading(false)
             }
         }
 
         fetchAvailableSlots()
-    }, [selectedDoctor, selectedDate])
+        return () => {
+            isCurrentRequest = false
+        }
+    }, [selectedDoctor, selectedDate, slotRefreshKey])
+
+    const handleBookingConflict = () => {
+        setSelectedSlot(null)
+        setSlotRefreshKey((key) => key + 1)
+    }
 
 
 
@@ -110,14 +134,14 @@ const BookAppointment = () => {
 
             <DoctorSelection
                 selectedDoctorId={selectedDoctor?._id}
-                onSelectDoctor={setSelectedDoctor}
+                onSelectDoctor={handleDoctorSelect}
             />
 
             <div className="grid gap-0 xl:grid-cols-[minmax(0,1.35fr)_minmax(20rem,0.75fr)] xl:items-start xl:gap-6">
                 <div className="min-w-0">
                     <ChooseDate
                         selectedDate={selectedDate}
-                        onChangeDate={setSelectedDate}
+                        onChangeDate={handleDateChange}
                         selectedDoctor={selectedDoctor}
                         availableSlotsCount={availableSlots.length}
                     />
@@ -137,6 +161,7 @@ const BookAppointment = () => {
                         selectedDoctor={selectedDoctor}
                         selectedDate={selectedDate}
                         selectedSlot={selectedSlot}
+                        onBookingConflict={handleBookingConflict}
                     />
                 </div>
             </div>

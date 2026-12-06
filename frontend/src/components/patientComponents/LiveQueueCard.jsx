@@ -1,43 +1,17 @@
 import { BellRing, Clock3, TicketCheck, UsersRound } from "lucide-react";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import { assets } from "../../assets/assets";
-import authService from "../../api/authService";
 
-const REFRESH_MS = 5000;
+const LiveQueueCard = ({ queueStatus, loading, error }) => {
 
-const LiveQueueCard = () => {
-  const [queue, setQueue] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const fetchStatus = async () => {
-    try {
-      setError("");
-      setLoading(true);
-      const data = await authService.getLiveQueueStatus();
-      setQueue(data);
-    } catch (err) {
-      setError(err?.response?.data?.message || "Failed to load live queue");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchStatus();
-    const id = window.setInterval(fetchStatus, REFRESH_MS);
-    return () => window.clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const yourToken = useMemo(() => queue?.yourTokenNumber || "--", [queue]);
-  const yourPosition = useMemo(() => queue?.yourPosition ?? null, [queue]);
+  const yourToken = useMemo(() => queueStatus?.yourTokenNumber || "--", [queueStatus]);
+  const yourPosition = useMemo(() => queueStatus?.yourPosition ?? null, [queueStatus]);
   const aheadCountText = useMemo(() => {
-    if (queue?.aheadCount === null || queue?.aheadCount === undefined) return "—";
-    return String(queue.aheadCount);
-  }, [queue]);
+    if (queueStatus?.aheadCount === null || queueStatus?.aheadCount === undefined) return "—";
+    return String(queueStatus.aheadCount);
+  }, [queueStatus]);
 
-  const waitingText = useMemo(() => queue?.estimatedWaitingTime?.text || "-- mins", [queue]);
+  const waitingText = useMemo(() => queueStatus?.estimatedWaitingTime?.text || "-- mins", [queueStatus]);
 
   return (
     <section className="glass-card overflow-hidden rounded-3xl lg:col-span-1">

@@ -8,16 +8,19 @@ const AdminDashboard = () => {
   const [doctors, setDoctors] = useState([]);
   const [loadingDoctors, setLoadingDoctors] = useState(true);
   const [errorDoctors, setErrorDoctors] = useState("");
+  const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const observerTarget = useRef(null);
   const searchTimeoutRef = useRef(null);
+  const requestIdRef = useRef(0);
 
   // Fetch doctors with pagination and search
   const fetchDoctors = useCallback(
     async (pageNum = 1) => {
+      const requestId = ++requestIdRef.current;
       try {
         if (pageNum === 1) {
           setLoadingDoctors(true);
@@ -27,6 +30,7 @@ const AdminDashboard = () => {
         setErrorDoctors("");
 
         const response = await authService.getAdminDoctors(pageNum, 10, searchQuery);
+        if (requestId !== requestIdRef.current) return;
         const newDoctors = Array.isArray(response?.doctors) ? response.doctors : [];
 
         if (pageNum === 1) {
@@ -40,40 +44,45 @@ const AdminDashboard = () => {
         setHasMore(pageNum < totalPages);
         setPage(pageNum);
       } catch (err) {
-        if (pageNum === 1) {
+        if (requestId === requestIdRef.current && pageNum === 1) {
           setErrorDoctors(err?.response?.data?.message || "Failed to load doctors");
           setDoctors([]);
         }
       } finally {
-        setLoadingDoctors(false);
-        setIsLoadingMore(false);
+        if (requestId === requestIdRef.current) {
+          setLoadingDoctors(false);
+          setIsLoadingMore(false);
+        }
       }
     },
     [searchQuery]
   );
 
-  // Initial load
   useEffect(() => {
-    setPage(1);
-    setDoctors([]);
-    setHasMore(true);
-    fetchDoctors(1);
-  }, [searchQuery]);
+    const timer = setTimeout(() => fetchDoctors(1), 0);
+    return () => clearTimeout(timer);
+  }, [fetchDoctors]);
+
+  useEffect(() => () => {
+    clearTimeout(searchTimeoutRef.current);
+    requestIdRef.current += 1;
+  }, []);
 
   // Handle search input with debounce
   const handleSearchChange = (e) => {
     const value = e.target.value;
-    setSearchQuery(value);
-
-    // Clear existing timeout
-    if (searchTimeoutRef.current) {
-      clearTimeout(searchTimeoutRef.current);
-    }
-
-    // Reset pagination on new search
-    setPage(1);
-    setDoctors([]);
-    setHasMore(true);
+    setSearchInput(value);
+    clearTimeout(searchTimeoutRef.current);
+    searchTimeoutRef.current = setTimeout(() => {
+      const nextQuery = value.trim();
+      if (nextQuery !== searchQuery) {
+        requestIdRef.current += 1;
+        setDoctors([]);
+        setPage(1);
+        setHasMore(true);
+        setSearchQuery(nextQuery);
+      }
+    }, 300);
   };
 
   // Infinite scroll observer
@@ -101,9 +110,11 @@ const AdminDashboard = () => {
       email: d.user?.email || d.email || "--",
       specialization: d.doctorProfile?.specialization || "--",
       department: d.doctorProfile?.department || "--",
-      experience: d.doctorProfile?.experience || "--",
-      status: d.status || "active",
-      phone: d.mobileNo || d.phone || "--",
+      experience: d.doctorProfile?.experience ?? "--",
+      status: d.doctorProfile?._id
+        ? d.doctorProfile.status || "inactive"
+        : "No profile",
+      phone: d.doctorProfile?.mobileNo || d.phone || "--",
     }));
   }, [doctors]);
 
@@ -129,7 +140,7 @@ const AdminDashboard = () => {
               <input
                 type="search"
                 placeholder="Search name or specialty..."
-                value={searchQuery}
+                value={searchInput}
                 onChange={handleSearchChange}
                 className="w-full rounded-xl border border-slate-200 bg-white/80 py-3 pl-10 pr-4 text-sm text-gray-800 shadow-sm transition placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-100"
               />

@@ -63,7 +63,7 @@ const Analytics = () => {
   const topDoctor = Array.isArray(analytics?.doctorPerformance)
     ? analytics.doctorPerformance[0]
     : null;
-  const avgDuration = stats.avgWaitTimeMinutes;
+  const avgDuration = stats.avgAppointmentDurationMinutes;
 
   const generatedAt = (() => {
     if (!report?.generatedAt) return null;
@@ -179,6 +179,7 @@ const Analytics = () => {
                   ["Total", report.doctors?.total],
                   ["Approved", report.doctors?.approved],
                   ["Pending", report.doctors?.pending],
+                  ["Rejected", report.doctors?.rejected],
                   ["Suspended", report.doctors?.suspended],
                 ]}
               />
@@ -196,7 +197,9 @@ const Analytics = () => {
                   ["Total", report.appointments?.total],
                   ["Completed", report.appointments?.completed],
                   ["Pending", report.appointments?.pending],
+                  ["Confirmed", report.appointments?.confirmed],
                   ["Cancelled", report.appointments?.cancelled],
+                  ["No-show", report.appointments?.noShow],
                 ]}
               />
             </div>
@@ -238,7 +241,7 @@ const Analytics = () => {
                   </p>
                   {topDoctor && (
                     <p className="mt-1 text-xs text-slate-500">
-                      {topDoctor.patients} appointments recorded
+                      {topDoctor.appointments} appointments recorded
                     </p>
                   )}
                 </>

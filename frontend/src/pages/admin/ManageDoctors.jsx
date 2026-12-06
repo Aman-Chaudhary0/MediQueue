@@ -88,22 +88,27 @@ const ManageDoctors = () => {
   };
 
   const cards = useMemo(() => doctors.map((doctor) => {
-    const status = String(doctor.doctorProfile?.status ?? doctor.status ?? "active").toLowerCase();
+    const hasDoctorProfile = Boolean(doctor.doctorProfile?._id);
+    const status = String(doctor.doctorProfile?.status ?? "inactive").toLowerCase();
     return {
       ...doctor,
       id: doctor._id,
       doctorProfileId: doctor.doctorProfile?._id,
-      verificationStatus: doctor.doctorProfile?.verificationStatus ?? "approved",
+      verificationStatus: hasDoctorProfile
+        ? doctor.doctorProfile?.verificationStatus ?? "approved"
+        : "missing",
       name: doctor.user?.name || doctor.name,
       email: doctor.user?.email || doctor.email,
-      phone: doctor.mobileNo || doctor.phone,
+      phone: doctor.doctorProfile?.mobileNo || doctor.phone,
       specialty: doctor.doctorProfile?.specialization || "—",
       department: doctor.doctorProfile?.department || "—",
-      experience: doctor.doctorProfile?.experience || "—",
-      status: status === "on-leave" || status === "on leave"
+      experience: doctor.doctorProfile?.experience ?? "—",
+      status: !hasDoctorProfile
+        ? "No profile"
+        : status === "on-leave" || status === "on leave"
         ? "On Leave"
         : status === "inactive" ? "Inactive" : "Active",
-      image: doctor.profilePic || doctor.image || "",
+      image: doctor.doctorProfile?.profilePic || doctor.profilePic || doctor.image || "",
     };
   }), [doctors]);
 

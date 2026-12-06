@@ -3,7 +3,7 @@
 **Audit date:** 2026-12-05  
 **Repository:** `Aman-Chaudhary0/MediQueue`  
 **Branch / baseline:** `fix/ui-features` at `7d04200` (`update design`)  
-**Audit mode:** Read-only static review and local development smoke checks. No application code was changed for this report.
+**Audit mode:** Initial read-only audit followed by scoped Phase 1 security and Phase 2 appointment-booking fixes, isolated local database tests, and local build/lint checks.
 
 > **Scope limitation:** The initial audit was read-only and did not verify every workflow. Its security reviewer examined only a limited scope. A subsequent Phase 1 review tested key authorization/authentication paths and updated the findings below. Untested workflows remain **BLOCKED** or **NOT VERIFIED**, not passed. No production website, real patient data, real email delivery, or payment workflow was exercised.
 
@@ -11,7 +11,7 @@
 
 ### Assessment
 
-**MediQueue is not demonstrated production-ready by this audit.** Phase 1 security fixes are implemented and covered by focused backend tests, including role/ownership authorization, OTP lifecycle, refresh rotation/logout, and fail-closed production configuration. The production-mode backend also started against an isolated local test database using placeholder credentials. The frontend build succeeds, but the full frontend lint command fails; booking/queue workflows and deployed integrations remain unverified. These results do not constitute production sign-off.
+**MediQueue is not demonstrated production-ready by this audit.** Phase 1 security fixes, Phase 2 booking safeguards, Phase 2.2 queue API/socket safeguards, and Phase 2.3 consultation/prescription API safeguards pass focused isolated tests, including concurrent booking, queue, and consultation writes. The frontend build and targeted changed-file lint pass, but repository-wide frontend lint still fails; full browser workflows and deployed integrations remain unverified. These results do not constitute production sign-off.
 
 ### Strengths observed
 
@@ -25,9 +25,9 @@ These are implementation observations, not proof that all underlying workflows w
 
 ### Highest-priority risks
 
-1. **No production-readiness evidence for critical booking and queue workflows.** Atomic slot reservation, duplicate prevention, and valid queue state transitions were not verified. Authorization fixes for patient/doctor records and appointments did pass focused API integration tests.
+1. **Live queue browser and staging workflows remain unverified.** Queue ordering, authorization, valid transitions, simultaneous actions, room isolation, auth expiry/logout, event deduplication, and reconnect behavior passed isolated tests; full browser synchronization and production proxy behavior still need staging verification.
 2. **The repository-wide frontend lint command fails:** 28 errors and 7 warnings.
-3. **Automated regression coverage is partial.** Five focused backend security tests pass, including an isolated-database integration test. Core booking/queue workflows and full browser end-to-end behavior remain untested.
+3. **Automated regression coverage is partial.** Five backend tests and one frontend socket test pass, including isolated-database authorization, booking/slot races, queue actions/room updates, and socket reconnection/deduplication. Full browser end-to-end behavior remains untested.
 4. **Production deployment configuration still requires staging verification.** Startup now validates required production settings and the development Compose file must not be used in production.
 5. **Current worktree is not a clean release candidate.** 56 tracked files were modified at the audit baseline; these include broad UI changes and backend/configuration behavior changes. Review and test the exact intended release diff before deployment.
 6. **Frontend bundle-size advisory:** the production JavaScript bundle is approximately 1.16 MB minified, above Vite’s 500 kB advisory threshold.
@@ -46,14 +46,14 @@ These are implementation observations, not proof that all underlying workflows w
 | Forgot/reset/change password | Screens and service methods exist | OTP reset and access/refresh invalidation have focused integration coverage | External email delivery and complete browser flow remain untested | PARTIAL |
 | Patient dashboard | Dashboard, summaries, and appointment sections exist | Patient/appointment APIs exist | UI was reachable in the local browser; live data correctness was not independently verified | PARTIAL |
 | Doctor selection | Selection UI and doctor search path exist | Doctor listing/availability endpoints exist | Availability, rejected/pending doctors, empty results, and profile fields not end-to-end tested | BLOCKED |
-| Appointment booking | Multi-step doctor/date/time/confirmation UI exists | Appointment creation path exists | Slot collision, duplicate booking, past-date, inactive doctor, and concurrent requests not tested | BLOCKED |
-| Live queue | Queue screens and polling/WebSocket paths exist | Queue/status API and socket paths exist | Socket reconnection, polling fallback, skips/completions, and cross-role state synchronization not tested | BLOCKED |
+| Appointment booking | Multi-step doctor/date/time/confirmation UI exists; date serialization and conflict refresh are covered by build/lint | Doctor/date/slot validation, active-slot uniqueness, token uniqueness, and lifecycle checks are implemented | Isolated API tests cover successful, invalid, repeated, and simultaneous booking requests; staging workflow remains untested | PARTIAL |
+| Live queue | Patient and doctor screens use socket invalidation plus non-overlapping REST refresh | Isolated tests cover patient/doctor access, ordering, atomic transitions, cancellation release, and authenticated room events | Client reconnect/dedup and fallback logic have focused tests; browser multi-session sync and production proxy behavior remain unverified | PARTIAL |
 | Appointment details/history | History and detail screens exist; history UI was rendered locally in prior work | Patient/assigned-doctor ownership checks on sensitive appointment and consultation endpoints passed focused tests | Full browser history/status synchronization remains untested | PARTIAL |
-| Cancel/reschedule/refunds | Not verified as complete user workflows | Not verified as complete API workflows | No safe test performed; payment/refund integration not demonstrated | NOT VERIFIED |
+| Cancel/reschedule/refunds | Browser workflow remains unverified | Cancellation, slot release, reschedule conflict/success/no-op paths passed isolated API tests | Refund processing and deployed payment/email integration were not tested | PARTIAL |
 | Patient profile and medical information | Profile fields and edit UI exist | Patient profile reads/deletes are constrained to owner/admin and tested | Save/refresh persistence and broader medical-record visibility remain untested | PARTIAL |
 | Patient reviews/ratings | A rating field is rendered in appointment history when present | Review creation rules not verified | Duplicate-review and completed-appointment constraints not tested | NOT VERIFIED |
 | Doctor dashboard/profile/schedule | Doctor pages and schedule/availability controls exist | Persistence and role restrictions not verified here | Save/refresh and schedule conflict behavior not tested | BLOCKED |
-| Doctor queue/consultation | Queue actions and consultation UI exist | Appointment/consultation access is restricted to the assigned doctor and covered by tests | Start/complete/skip/no-show propagation remains untested | PARTIAL |
+| Doctor queue/consultation | Consultation and prescription form plus patient detail view exist | Assigned-doctor checks, lifecycle gating, field validation, and atomic persistence have isolated API coverage | Browser workflows and deployed integrations remain untested | PARTIAL |
 | Admin dashboard/manage doctors | Admin routes and doctor directory were exercised in the local browser; search-clear flow worked | Doctor list and approval/status APIs exist | Add/approve/delete and status effect on access/booking not tested | PARTIAL |
 | Admin analytics/report | Analytics page and report generation were exercised locally; report content rendered | Analytics/report endpoints returned local data | Calculations were not independently reconciled against a known test fixture | PARTIAL |
 | User management | Presence of admin user APIs/routes is documented in project history | Authorization and delete semantics not fully reviewed in this run | Not tested | NOT VERIFIED |
@@ -63,8 +63,8 @@ These are implementation observations, not proof that all underlying workflows w
 
 | Workflow | Result | Reason |
 |---|---|---|
-| Patient: register → verify → book → queue → complete → review | **BLOCKED** | No isolated test account/data or safe disposable environment was used; this would mutate patient/appointment records and trigger external email behavior. |
-| Doctor: register → verify → approval → schedule → queue → consultation | **BLOCKED** | No isolated test identities or disposable records; role and state-transition behavior not verified end-to-end. |
+| Patient: register → verify → book → queue → complete → review | **PARTIAL** | Isolated API tests cover OTP/auth, booking races, queue retrieval, position updates, and patient-specific queue events; review and full browser flow were not exercised. |
+| Doctor: register → verify → approval → schedule → queue → consultation | **PARTIAL** | Isolated API tests cover doctor approval boundaries, queue ownership, consultation ownership/validation/concurrency, and doctor-room events; full browser workflow was not exercised. |
 | Admin: add/verify/approve doctor → manage directory → analytics/report | **PARTIAL** | Local directory/search and report rendering were observed; registration, approval, deletion, and data-calculation correctness were not tested. |
 
 ## C. Critical and high-priority issues
@@ -73,7 +73,7 @@ No confirmed **critical** application vulnerability was established in the evide
 
 | # | Severity | Finding | Evidence / impact | Recommended action |
 |---|---|---|---|---|
-| 1 | HIGH | Critical booking and queue workflows lack automated verification | Focused security integration tests now cover ownership/roles and auth lifecycle, but booking races, queue transitions, and full role workflows remain untested. | Add isolated-database booking/queue tests and role-based end-to-end workflows before production release. |
+| 1 | MEDIUM | Live queue browser/staging behavior remains unverified | Queue API transitions, concurrency, socket authentication/rooms/events, and client reconnect/dedup have isolated tests; browser refresh, network recovery through the real proxy, and cross-session visual convergence remain untested. | Run role-based browser checks in staging through the production-like HTTPS/WebSocket proxy. |
 | 2 | HIGH | Full frontend lint gate fails | `npm run lint` exits 1 with 28 errors and 7 warnings. Findings include React effect/state rules and dynamically declared components in `PatientProfileView.jsx`. | Resolve or explicitly configure each lint issue; make lint a required CI check and verify the full suite passes. |
 | 3 | MEDIUM | Production environment values and external integrations need staging verification | Production startup now fails closed for missing/weak required settings, but actual deployment values, email, ImageKit, cross-origin cookies, and proxy behavior were not tested. | Verify deployment configuration and integrations in staging with test accounts and a mail sink. |
 | 4 | MEDIUM | Large production JavaScript bundle | `npm run build` succeeds but emits a chunk-size warning; main JS is ~1,156.94 kB minified. | Measure route-level usage and split large page/vendor chunks; set and track an agreed performance budget. |
@@ -108,8 +108,8 @@ The initial limited review did not identify a vulnerability in its reviewed diff
 
 - **Bundle size:** production build emits a ~1.16 MB minified JavaScript chunk and Vite warns above 500 kB.
 - **Database/query scale:** query plans, indexes, pagination limits, and load behavior were not comprehensively reviewed in this run. Do not assume appointment or doctor listing paths scale based on UI pagination alone.
-- **Queue concurrency:** simultaneous booking and queue mutation correctness is unverified. Without database-level uniqueness/atomic reservation guarantees, application-level pre-checks alone may not prevent races; inspect and test the actual schema/controller constraints before release.
-- **Polling/WebSocket:** patient queue UI includes REST polling and a socket path in the implementation history, but reconnect, duplicate event, stale data, and fallback behavior were not tested.
+- **Booking and queue concurrency:** simultaneous slot reservations pass with one success and one conflict, backed by partial unique MongoDB indexes. Concurrent queue transitions also pass conditional-update tests; doctor schedule edits racing with booked appointments remain unverified.
+- **Polling/WebSocket:** queue mutations now emit payload-free invalidation events to server-derived doctor/patient rooms; auth expiry/logout, room authorization, event delivery, client reconnect/dedup, and non-overlapping REST fallback have focused tests. Reconnection through a deployed proxy and multi-browser visual convergence still need staging verification.
 - **Frontend runtime:** full lint failures include hook/effect diagnostics. These do not all establish runtime defects by themselves, but they make regressions harder to detect and should be resolved or deliberately configured.
 - **Availability/health:** the local backend health endpoint responds, but the endpoint is a basic process response; production readiness, database readiness semantics, and dependency health checks were not established by this check.
 
@@ -145,6 +145,13 @@ Use the development Compose file only for local testing. Ensure production does 
 | Targeted ESLint on cookie-auth files | **PASS** — 8 changed frontend files lint with no errors or warnings. |
 | `cd frontend; npm run build` | **PASS** — Vite production build completed; emitted the existing >500 kB chunk advisory (~1.16 MB JS). |
 | `cd backend; TEST_MONGO_URI=mongodb://127.0.0.1:27017/mediqueue_security_test npm test` | **PASS** — 5/5 tests, including isolated-database authorization, OTP, cookie-only login/refresh/logout/reuse, password-reset invalidation, and helper checks. Tokens are issued in HttpOnly cookies, not JSON. Test DB user/patient/doctor/appointment/OTP collections were empty afterward. |
+| Booking API assertions inside the isolated integration test | **PASS** — tested inactive doctor, past date, malformed time, schedule break, unauthorized request, patient identity derived from auth, duplicate/retried request, simultaneous patient requests (one 201 / one 409), token ordering/uniqueness, cancellation and slot release, reschedule conflict/success/no-op, and invalid status transitions. Exactly one active reservation remained for the concurrent slot. |
+| Queue API and WebSocket assertions inside the isolated integration test | **PASS** — verified patient queue position/order and completed/cancelled exclusion, doctor schedule ownership, patient/admin socket rejection, server-derived doctor/patient rooms despite forged client room/user fields, payload-free events after committed changes, one delivery per connected client, simultaneous start/complete/skip/no-show/cancel races, reservation release, access-token expiry, and logout revocation. |
+| `cd frontend; npm test` | **PASS** — 1/1 test; verifies socket event deduplication, reconnect after network loss, and stopping retries after authentication expiry. |
+| Targeted queue frontend ESLint | **PASS** — changed queue/socket components and their test passed with no errors or warnings. |
+| Queue polling fallback | **PASS, code and focused component-path review** — queue views use single-flight recursive timers; patient full-queue cards share one fetched result; socket invalidation refreshes data, with REST polling continuing as fallback. No browser-run polling/unmount test was available. |
+| Appointment indexes in isolated MongoDB | **PASS** — verified unique partial indexes for reserved doctor/date/start-time and doctor/date/tokenNumber; server DB startup awaits appointment index initialization. |
+| Targeted booking ESLint | **PASS** — changed booking API/UI files passed with no errors or warnings. |
 | Backend JavaScript syntax checks | **PASS** — all modified backend JS files passed `node --check`. |
 | Production-mode startup smoke test | **PASS** — backend connected to the isolated local test DB and `/api/health` returned HTTP 200 using placeholder mail settings and non-production test secrets. |
 | `git diff --check` | **PASS** — no whitespace errors; Git printed only existing LF/CRLF normalization warnings. |
@@ -152,7 +159,7 @@ Use the development Compose file only for local testing. Ensure production does 
 | Backend health request | **PASS** — HTTP 200 from local `/api/health`. |
 | MongoDB ping | **PASS** — local MongoDB responded. |
 | Frontend request/browser | **PASS, smoke only** — local homepage loaded; admin directory search/clear and analytics report rendering were previously exercised. |
-| Patient/doctor end-to-end workflows | **NOT RUN** — no isolated test fixtures/account setup; no real user/patient records were modified. |
+| Patient/doctor browser end-to-end workflows | **NOT RUN** — API and socket tests use isolated fixtures, but browser flows and multiple real browser sessions were not exercised. No real user/patient records were modified. |
 | Production website / external email / payments | **NOT RUN** — no live production interaction or external side effect was authorized. |
 
 ## H. Production readiness scores
@@ -161,13 +168,13 @@ Scores reflect **evidence and verification completed**, not feature count. Low s
 
 | Area | Score / 10 | Reason |
 |---|---:|---|
-| Patient functionality | 3 | Profile/appointment authorization passed targeted tests; booking and queue workflows remain unverified end-to-end. |
-| Doctor functionality | 3 | Appointment ownership and profile escalation protections passed tests; schedules and queue transitions remain unverified. |
+| Patient functionality | 5 | Profile/appointment authorization, booking API/concurrency, and patient queue retrieval/events passed targeted tests; browser workflow remains unverified. |
+| Doctor functionality | 5 | Appointment ownership, queue schedule access, status races, and doctor socket events passed targeted tests; consultation/browser workflow remains unverified. |
 | Admin functionality | 5 | Local directory/search and report rendering observed; destructive/admin workflows and calculation accuracy not verified. |
-| Backend architecture | 4 | Security boundaries and auth lifecycle received targeted tests; business workflows and deployment scaling remain unverified. |
+| Backend architecture | 6 | Security boundaries, auth lifecycle, booking reservations, queue transitions, and authenticated WebSocket rooms received targeted tests; deployment scaling remains unverified. |
 | Frontend quality | 4 | Build passes and selected pages render; full lint fails and broad accessibility/responsive checks were not completed. |
 | Security | 6 | Phase 1 authorization/authentication/OTP/upload/configuration fixes passed targeted checks; deployment-specific controls still require staging verification. |
-| Testing | 5 | Focused backend integration/helper tests pass; booking/queue browser workflows remain untested and frontend lint fails. |
+| Testing | 7 | Focused backend security/booking/queue integration tests and a frontend socket test pass; browser workflows remain untested and repository-wide frontend lint fails. |
 | Deployment | 4 | Production-mode startup succeeded with safe test configuration; real deployment values, email, cookies, and proxy behavior remain unverified. |
 | **Overall production readiness** | **4** | Phase 1 security evidence improved, but end-to-end healthcare workflows and staging verification are still required before release sign-off. |
 
@@ -178,14 +185,153 @@ Scores reflect **evidence and verification completed**, not feature count. Low s
 | 1 — Critical security and production blockers | P0 | **Completed (focused scope):** add/test patient, doctor, appointment, consultation, and admin role/ownership guards | Backend route middleware/controllers; `backend/test/security.integration.test.js` | Tested requests enforce the verified role and record relationships; full-route and staging verification remain. |
 | 1 — Critical security and production blockers | P0 | **Completed (local scope):** validate production environment, OTP behavior, refresh/logout, and password reset invalidation | Auth/admin controllers, auth middleware, environment config | Focused tests pass; actual deployment settings and external email remain unverified. |
 | 1 — Critical security and production blockers | P0 | **Completed (local scope):** harden uploads, production cookies/CORS settings, and security headers | Backend app/middleware, frontend API config | Upload validation is tested; cross-origin cookie/CSRF behavior still requires staging verification. |
-| 2 — Core business logic and broken workflows | P1 | Add isolated-database tests for booking, duplicate requests, slot races, eligibility, cancellation, and queue transitions | Appointment/queue models and controllers | Booking and queue invariants hold under invalid and concurrent requests. |
+| 2 — Core business logic and broken workflows | P1 | **Completed for booking and queue APIs:** isolated tests cover slot/action races, eligibility, cancellation/release, queue retrieval, and socket invalidations; still run complete browser role workflows | Appointment/queue models and controllers | API invariants pass focused tests; browser and staging invariants remain to be verified. |
 | 2 — Core business logic and broken workflows | P1 | Test patient registration, OTP expiry/reuse, refresh rotation, logout, password reset, and role access | Auth controllers/routes/frontend services | Auth lifecycle is repeatable and has regression coverage. |
 | 2 — Core business logic and broken workflows | P1 | Verify schedule and consultation-note persistence/ownership across refresh and role boundaries | Doctor schedule/profile/queue APIs | Doctor changes persist and cannot affect another clinician’s records. |
 | 3 — Reliability and performance | P2 | Resolve frontend lint errors and warnings; add CI gates | `frontend/src`, `frontend/vite.config.js`, CI | Lint is reliable and prevents regressions. |
 | 3 — Reliability and performance | P2 | Add database indexes/unique constraints only after query and booking invariant review | Mongoose models/controllers | Listing remains responsive and duplicate reservations are prevented at the database boundary. |
-| 3 — Reliability and performance | P2 | Reduce bundle size and verify queue socket reconnect/fallback behavior | Vite config, route imports, socket/queue components | Faster first load and reliable queue updates after network interruption. |
+| 3 — Reliability and performance | P2 | Reduce bundle size; verify queue reconnect/fallback through a production-like proxy | Vite config, route imports, socket/queue components | Faster first load; local reconnect/fallback tests pass, staging proxy behavior remains to verify. |
 | 4 — UI/UX and accessibility | P3 | Run desktop/tablet/mobile and keyboard/screen-reader checks on all role flows | Frontend routes/components | Layouts, forms, status feedback, and controls are usable across devices. |
 | 5 — Final production validation | P0 release gate | Run the three complete workflows using disposable fixtures and a staging deployment; verify backups, monitoring, and rollback | Test suite, staging infrastructure, release pipeline | Evidence-based release sign-off without touching real patient data. |
+
+## J. Phase 2 — appointment booking audit and fixes
+
+### Confirmed problems and changes
+
+| Severity | Problem | Resolution |
+|---|---|---|
+| 🟠 HIGH | Booking used a read-then-insert availability check without a database uniqueness guarantee; concurrent patients could both reserve one slot. | Added `slotReserved` and partial unique indexes for active doctor/date/start-time and daily tokenNumber reservations. Duplicate-key races now return HTTP 409. |
+| 🟠 HIGH | Backend booking trusted some frontend assumptions: doctor approval/activity, slot membership, and available time were not consistently enforced; time parsing accepted impossible hour/minute values. | Booking now requires an approved, active, available doctor, validates a normalized calendar date and future start time, and accepts only slots generated from that doctor’s schedule and breaks. |
+| 🟡 MEDIUM | Date values were serialized with `toISOString()`, which can shift a locally selected calendar date across time zones. | Booking API service sends a local `YYYY-MM-DD` calendar value; backend validates and normalizes it before schedule lookup/storage. |
+| 🟡 MEDIUM | Appointment status updates permitted arbitrary backward/terminal transitions, and cancellation paths did not release a slot reservation atomically. | Added supported transition checks and conditional updates; cancellation/expiry/skip release the reservation. Existing status vocabulary remains: pending, confirmed, completed, cancelled, and no-show. Skip continues to use cancelled; queue “in progress” remains derived from confirmed/time, not a new persisted status. |
+| 🟡 MEDIUM | Rescheduling cancelled the original before reserving the target, so a failed insert could leave no active appointment. | Rescheduling now reserves the new slot first, then conditionally cancels the original; conflicts preserve the original. Same-slot reschedule is a no-op. |
+
+### Files changed
+
+- `backend/src/models/appointment.model.js` — reservation flag and partial unique slot/token indexes.
+- `backend/src/db/db.js` — wait for appointment index initialization before server startup.
+- `backend/src/controllers/appointment.controller.js` — authoritative slot/date/doctor/token checks, duplicate conflict handling, cancellation release, reschedule ordering, and lifecycle transition guards.
+- `backend/src/controllers/queue.controller.js` — expired queue appointments release slot reservations; no other queue behavior changed.
+- `backend/src/middlewares/validationMiddleware.js` — strict calendar-date and 12-hour time validation plus reason/notes bounds.
+- `frontend/src/api/authService.js`, `frontend/src/pages/patient/BookAppointment.jsx`, and `frontend/src/components/patientComponents/AppointmentSummary.jsx` — local date serialization, stale slot-response protection, slot refresh after conflicts, and repeated-submit protection/success feedback.
+- `backend/test/security.integration.test.js` — booking/concurrency/cancellation/reschedule/lifecycle assertions added alongside Phase 1 regressions.
+
+No dependency, infrastructure, or UI redesign was introduced. Existing Phase 1 security tests passed in the same run.
+
+### Schema and API behavior
+
+`slotReserved` defaults to false for legacy/unreserved documents. New booking and reschedule writes explicitly set it true. A successful cancellation, expiry cancellation, or skip sets it false so the existing slot can be booked again. Startup awaits creation/verification of these indexes. Booking/rescheduling conflicts now return HTTP 409; invalid dates/times and unsupported transitions return HTTP 400. Patient identity is always derived from the authenticated user, never from a request-supplied patient ID.
+
+### Limitations and staging checks
+
+- Existing appointment documents are not migrated or rewritten. Legacy active appointments without `slotReserved: true` are excluded from the new indexes; the backend’s availability/token prechecks still reject matching slots, but pre-existing duplicate legacy slot/token data must be audited and a controlled backfill planned before production rollout.
+- Date-only scheduling follows the backend host’s local calendar and doctor schedule weekday. Confirm the production server timezone matches the clinic’s scheduling timezone.
+- No production database, patient record, email provider, or deployment was used. Booking tests ran only against `127.0.0.1/mediqueue_security_test`; cancellation-email sending was suppressed in test mode.
+- Manual staging checks: confirm index creation against a sanitized staging copy; check legacy duplicate slot/token data; book from the browser in the clinic timezone; verify cross-origin HttpOnly cookie behavior; and test two real staging sessions competing for the same slot.
+
+## K. Phase 2.2 — live queue management audit and fixes
+
+### Existing architecture
+
+- Queue state is stored on `Appointment` documents; the `Queue` model is not used for live progression.
+- Patient queue reads use `GET /api/appointments/live-queue/status`; doctor queue reads use `GET /api/appointments/doctor/today-schedule`.
+- Doctors update appointment states through the existing status and no-show routes. `pending` represents waiting, `confirmed` represents in consultation, and terminal states are `completed`, `cancelled`, and `no-show`. Skip remains represented as `cancelled`.
+- `backend/server.js` hosts a raw `ws` endpoint at `/ws` (not Socket.IO). The frontend previously received placeholder ticks and relied on 5-second REST polling for actual state.
+- Patient and doctor screens now use server-authorized WebSocket invalidations to trigger REST reads; the REST polling remains the fallback and source of truth.
+
+### Confirmed findings and resolutions
+
+| Severity | Finding | Resolution |
+|---|---|---|
+| 🟡 MEDIUM | The patient queue response included names of other patients, although names were not needed to show tokens, position, or status. | Removed patient names from patient-facing queue responses and from event payloads; the UI now displays generic labels. Doctor-authorized schedule responses still include their own assigned patient details. |
+| 🟡 MEDIUM | WebSocket authentication checked a cookie/token, but did not enforce patient/doctor roles or authorized queue rooms; messages could not join actual queues and the server sent placeholder ticks. | Added cookie/JWT/token-version/role checks, origin allowlisting, server-derived doctor and patient rooms, bounded messages, session/expiry closure, cleanup on disconnect, and payload-free update events after committed mutations. |
+| 🟡 MEDIUM | Status rules allowed a waiting appointment to be completed without being started, and no-show could race with or follow a start. The doctor UI could attempt to complete the first pending patient when calling the queue. | Enforced `pending → confirmed → completed`; cancellation remains available from pending/confirmed; no-show is allowed only from pending after its scheduled start. The UI starts a pending patient before completion actions and only enables actions valid for the current state. Conditional database updates reject concurrent stale actions. |
+| 🟡 MEDIUM | Fixed-interval patient polls could overlap, stale requests could overwrite newer state, and the full-queue page made redundant requests from multiple child components. The doctor queue had no periodic refresh. | Converted polling to single-flight recursive timers, queued a refresh after an in-flight patient request, shared one fetched result across patient queue cards, and added doctor polling plus socket-triggered refresh. |
+
+### Files changed
+
+- `backend/server.js` — attaches the queue WebSocket handler to the existing HTTP server.
+- `backend/src/websocket/queueSocket.js` — new authenticated WebSocket subscription, authorized rooms, event broadcaster, token-expiry/session checks, origin check, and disconnect cleanup.
+- `backend/src/controllers/appointment.controller.js` — emits queue invalidations after successful booking/cancellation/reschedule/status/no-show/expiry writes; tightens queue transition and no-show rules without changing booking indexes or reservation semantics.
+- `backend/src/controllers/queue.controller.js` — releases expired queue reservations with conditional updates/events; removes other patients’ names from patient queue payloads and reports only a genuinely confirmed appointment as currently serving.
+- `backend/test/security.integration.test.js` — extends the existing isolated Phase 1/booking suite with queue retrieval, role/ownership, WebSocket origin/auth/room/event/logout/expiry, reservation, and concurrent transition assertions.
+- `frontend/src/socket/liveQueueSocket.js` and `frontend/src/socket/liveQueueSocket.test.js` — add bounded exponential reconnect, event-ID deduplication, and focused client tests.
+- `frontend/src/pages/patient/LiveQueue.jsx`, `frontend/src/components/patientComponents/LiveQueueCard.jsx`, `QueueSummary.jsx`, and `LiveQueueStatus.jsx` — shared REST queue data, non-overlapping fallback polling, socket invalidation refresh, and privacy-safe generic display.
+- `frontend/src/pages/doctor/QueueManagement.jsx` and `frontend/src/components/doctorComponents/CurrentPatient.jsx` — periodic/socket queue refresh and state-appropriate controls.
+- `frontend/package.json` — adds the built-in Node test runner script; no package dependency was added.
+
+### API and event behavior
+
+- No new REST routes or appointment states were added. Patient queue responses no longer include other patients’ names. Queue positions remain token-ordered for the server’s local calendar day; completed, cancelled, and no-show appointments are excluded from the active queue.
+- Existing `liveQueue:update` events now contain only the event `type`, `eventId`, and `occurredAt` metadata (no patient, appointment, token, or medical data). Clients use the event only as an invalidation and fetch current authorized data over REST.
+- Clients cannot select user IDs or room names. Patient sockets join their patient-profile room and rooms for their own active doctors today; doctor sockets join only their own doctor-profile room. A socket is closed when its access token expires or its token version is revoked; logout is checked on the next subscription message and periodically while connected.
+- Queue changes publish after successful database mutations only. Duplicate or stale status writes do not publish. Skip/cancellation still sets `slotReserved: false`; no-show and completion retain the prior reservation behavior. No MongoDB index or unique reservation rule was changed.
+- The polling interval remains 5 seconds and continues when WebSocket is available. Event delivery is best-effort; REST polling and refetch remain the consistency fallback.
+
+### Validation and regression results
+
+- Backend: `TEST_MONGO_URI=mongodb://127.0.0.1:27017/mediqueue_security_test npm test` — **5/5 passed**, including Phase 1 security and Phase 2 booking regressions plus queue retrieval/authorization, actual WebSocket auth/origin/rooms, payload-free event delivery, expired-token/logout closure, simultaneous start/completion/skip/no-show/cancellation actions, and reservation release. Two clients and the doctor client received one identical event; an invalid repeated transition emitted no additional event.
+- Frontend: `npm test` — **1/1 passed** for reconnect after network loss, duplicate event suppression, and stopping reconnects on auth expiry.
+- Targeted ESLint on changed queue frontend/socket files — **PASS**, no errors or warnings.
+- Frontend `npm run build` — **PASS**; existing Vite chunk-size advisory remains (~1.16 MB minified JS).
+- Backend `node --check` and `git diff --check` — **PASS**.
+- Tests used only the isolated local `mediqueue_security_test` database and disposable generated accounts; no real patient records, external email, or deployment were used.
+
+### Limitations and staging checks
+
+- Browser-level patient/doctor dashboards, page refresh, real network interruption/server restart, responsive display, and multiple real browser sessions were not run. The client reconnection and REST fallback logic has unit/build checks, but should be verified through the staging WebSocket proxy and HTTPS/cookie setup.
+- Queue dates and daily boundaries continue to use the backend host’s local timezone, matching the existing booking/scheduling implementation. Confirm the deployed host timezone matches clinic scheduling.
+- Authentication revocation is immediate when a client next subscribes and is checked every 30 seconds for an idle open socket. Browser logout/navigation closes the component socket; staging should verify cross-tab logout and actual cookie expiry behavior.
+- No migration or database index changes were made. Earlier Phase 2 legacy reservation/index migration limitations remain applicable.
+
+## L. Phase 2.3 — doctor consultation and prescription management
+
+### Existing architecture
+
+- Consultations were stored directly on `Appointment` as `consultationNotes`, `diagnosis`, `prescription`, and follow-up fields. There was no separate consultation or prescription model.
+- `PUT /api/appointments/:appointmentId/consultation-notes` was doctor-role protected and checked appointment ownership, but it accepted notes for a pending appointment, set the appointment to completed, and used a read-modify-save sequence.
+- `GET /api/appointments/:appointmentId/consultation-notes` allowed the patient, assigned doctor, or admin according to the existing role/ownership rules. Appointment detail/history responses are scoped to the logged-in patient or assigned doctor.
+- The doctor dashboard had only a free-text notes input; the patient appointment detail page did not render consultation or prescription information. Patient medical history, allergies, and current medications are stored separately on `Patient`.
+
+### Confirmed findings and resolutions
+
+| Severity | Finding | Resolution |
+|---|---|---|
+| 🟡 MEDIUM | The consultation-save route could complete a pending appointment and could race with another status update; repeated saves could overwrite already completed consultation fields. | Require `confirmed` status and perform one conditional atomic update to `completed`. Concurrent/stale writes now conflict, terminal appointments cannot be edited through this route, and the queue receives only its existing payload-free invalidation after commit. |
+| 🟡 MEDIUM | The prescription was an unstructured string with no clinician-facing medication fields or API validation; patients could not see recorded consultation/prescription details in appointment pages. | Preserve the legacy text field and add validated embedded medication entries (name, dosage, frequency, duration, optional instructions). The doctor form saves the existing appointment record; authorized patients can review completed details from appointment history. No medication content is generated. |
+| ⚪ LOW | Consultation requests had no explicit field allowlist, type/length checks, or minimum clinical-content validation. | Added request validation for allowed fields, text lengths, boolean follow-up state, medication field types/limits, and at least one clinical detail. |
+
+### Files changed
+
+- `backend/src/models/appointment.model.js` — add an embedded, validated medication list to the existing appointment schema; retain the legacy `prescription` string.
+- `backend/src/middlewares/validationMiddleware.js` and `backend/src/routes/appointment.routes.js` — validate consultation payloads and reject unexpected fields.
+- `backend/src/controllers/appointment.controller.js` — enforce the assigned-doctor check and confirmed-to-completed atomic save; expose medication details to the authorized doctor schedule and consultation read response; publish a queue invalidation only after success.
+- `backend/test/security.integration.test.js` — add isolated API coverage for lifecycle, doctor/patient/admin access, malformed/duplicate requests, persistence, patient history preservation, and concurrent saves.
+- `frontend/src/pages/doctor/DoctorDashboard.jsx` and `frontend/src/components/doctorComponents/TodaySchedule.jsx` — capture notes, diagnosis, clinician-entered medication details, and follow-up fields; only open editable consultation entry for a started appointment and show completed records read-only.
+- `frontend/src/pages/patient/AppointmentDetails.jsx` — show completed consultation and prescription details on the patient’s own appointment page. Also corrected the page’s existing effect-driven detail fetch so the touched component passes targeted lint.
+
+### Data and API behavior
+
+- No new collection, migration, index, dependency, appointment state, or REST route was added. Existing appointment records retain their scalar `prescription`; the new `prescribedMedications` array defaults empty for legacy records. Mongoose validation and the API validator require medication name, dosage, frequency, and duration when an entry is supplied; instructions are optional.
+- Saving consultation details requires the appointment to be `confirmed`. The operation atomically updates only fields supplied by the doctor and changes status to `completed`; a pending appointment receives HTTP 400, while a terminal or concurrently changed appointment receives HTTP 409. Duplicate submissions cannot create a second consultation record.
+- Patients can read only their own appointment/consultation details; doctors can read/write only assigned appointments; admins retain the existing explicit read-only consultation access. Patient medical history, allergies, and current-medication fields are not updated by consultation saves.
+- Existing status-route behavior allowing a doctor to complete a confirmed queue visit without notes remains unchanged for Phase 2.2 compatibility. WebSocket invalidations continue to contain no consultation or prescription data.
+
+### Validation and regression results
+
+- Backend `TEST_MONGO_URI=mongodb://127.0.0.1:27017/mediqueue_security_test npm test` — **PASS, 5/5 tests**. The isolated integration suite verified authorized and cross-doctor access, patient write denial and cross-patient read denial, admin read access, pending/cancelled/no-show rejection, malformed medication payloads, notes/diagnosis/prescription persistence, patient medical-history non-overwrite, duplicate save conflict, and simultaneous consultation writes (exactly one success).
+- The same backend suite reran the Phase 1 security, Phase 2.1 booking, and Phase 2.2 queue/socket regressions — **PASS**.
+- Frontend `npm test` — **PASS, 1/1** queue socket regression.
+- Targeted ESLint on changed consultation UI files — **PASS**. Backend `node --check` and `git diff --check` — **PASS**.
+- Frontend `npm run build` — **PASS**; the pre-existing Vite large-chunk advisory remains (~1.17 MB minified JavaScript).
+- Tests used generated synthetic accounts and the isolated local test database only. No real patient records, medical recommendations, external emails, or deployment were used.
+
+### Remaining limitations and staging checks
+
+- Full browser testing of doctor start → save → patient history display, validation feedback, and duplicate-click behavior was not run. Verify with disposable staging accounts.
+- Consultation and prescription are still embedded in a single appointment record; there is no separate amendment/version audit trail, pharmacy integration, or automated clinical correctness/dosage validation. Medication content remains clinician-entered and is only structurally validated.
+- Completed consultation records are read-only through this flow. Any future correction/amendment workflow should preserve an audit trail and receive separate approval.
+- No production database, deployment, or restart/recovery test was used. Confirm production schema compatibility and retain backups before release.
 
 ## Audit boundaries and next evidence needed
 
@@ -197,4 +343,116 @@ To complete a true end-to-end production-readiness assessment, run the roadmap i
 - Production-like HTTPS, CORS, cookies, WebSocket proxy, and environment configuration.
 - Automated API, authorization, concurrency, and browser workflow tests.
 
-Until that evidence exists, keep high-risk features and production security controls marked **unverified** rather than treating visible pages or successful builds as proof of correctness.
+Until that evidence exists, keep remaining high-risk features and production security controls marked **unverified** rather than treating visible pages or successful builds as proof of correctness. Phase 2 appointment booking, Phase 2.2 live queue work, and Phase 2.3 consultation/prescription safeguards are complete; at the time of this Phase 2.3 report, no later phase had started.
+
+## Phase 2.4: Patient Experience & Appointment Management
+
+### Existing architecture
+
+- Patient appointments, cancellation/reschedule metadata, daily tokens, reservation state, consultation details, and reviews are stored on the existing `Appointment` document. Partial unique indexes continue to protect reserved doctor/time slots and daily tokens.
+- Patient history is retrieved by resolving the authenticated user to their `Patient` record; individual appointment/profile operations use authenticated ownership checks. Appointment status updates use conditional writes, and queue invalidations are published after successful changes.
+- Rescheduling secures the new reserved appointment before conditionally cancelling the original. The new record points back through `rescheduledFrom`; the original now also records `rescheduledTo` to make recovery from an uncertain database response unambiguous.
+- Patient profile forms submit multipart data through Multer and validation middleware. The controller updates the related user name and the patient document separately; no new profile route or collection was added.
+- Email is sent through the existing Brevo utility. Reviews remain on the appointment record; reminders are initiated by the existing admin-only endpoint.
+
+### Confirmed findings and fixes
+
+| Severity | Finding | Resolution |
+|---|---|---|
+| 🟠 HIGH | Patients could cancel or reschedule a `confirmed` appointment even though that state represents a consultation that has started. A patient action could therefore release a live reservation or replace an in-progress visit. | Patient cancellation and rescheduling now require `pending`. Started patient appointments return HTTP 409. Existing doctor/admin cancellation and admin rescheduling authority is unchanged. The concurrent doctor-start/patient-cancel test now requires exactly one successful transition. |
+| 🟡 MEDIUM | Multipart emergency-contact and insurance JSON was parsed for validation but not written back to the request body. Profile updates also replaced whole nested objects, so partial changes could erase existing contact/insurance fields. Profile writes did not run schema validators, and allergy/medication limits disagreed with the model. | Parsed objects are retained; only supplied whitelisted nested fields are updated; patient and user writes run validators. Name, age, gender, and model-aligned medical-field limits are checked. The UI limits now match the schema. |
+| 🟡 MEDIUM | Reviews used read-modify-save, allowing concurrent submissions to overwrite one another; fractional ratings were accepted. | Review submission is a conditional atomic update for a completed appointment with no prior rating. Ratings must be integers from 1–5; a duplicate concurrent submission returns HTTP 409. |
+| 🟡 MEDIUM | Reminder delivery was not awaited, delivery failures were hidden, and the appointment was marked sent regardless. Repeated requests could send duplicates. | Reminder delivery now uses an atomic in-progress claim, records `reminderSentAt` only after successful delivery, releases the claim after failure, and rejects duplicate/in-flight sends. A stale claim can be retried after one minute. Email requests have a 10-second timeout. |
+| 🟡 MEDIUM | Booking confirmation was absent; cancellation/reschedule mail helpers suppressed failures without reporting them. | Booking confirmation is sent after the reservation commits. Booking, cancellation, and reschedule responses include `notificationStatus`; delivery failure does not roll back an appointment, and patient UI messages distinguish failed email from failed booking/action. Reminder failures remain explicit API errors and can be retried. Email content contains appointment logistics only, not medical history. |
+| 🟡 MEDIUM | If the original-reservation update threw after the new reschedule reservation had been created, the new reservation was not cleaned up. Blind cleanup on an uncertain database response could also delete a replacement after the original had already committed as cancelled. | Reschedule failure cleans up the new reservation when the original update did not commit. The original’s `rescheduledTo` reference allows the controller to detect a committed update even if the database response was lost. Tests cover both pre-commit failure and committed-write/response-loss behavior. |
+| ⚪ LOW | Date-only input strings were parsed through a UTC timestamp and could shift calendar days in some browser time zones. Reschedule slot requests could also complete out of order and display stale slots. | Date-only strings are validated and preserved as calendar dates; the date input minimum uses the local calendar day. A request sequence guard prevents stale slot responses from replacing current state and invalidates pending requests on unmount. |
+
+### Files changed for Phase 2.4
+
+- `backend/src/controllers/appointment.controller.js` — patient eligibility, reservation rollback/recovery, atomic reviews and reminders, and notification handling.
+- `backend/src/controllers/patient.controller.js` and `backend/src/middlewares/validationMiddleware.js` — partial profile updates, multipart parsing, and validation.
+- `backend/src/models/appointment.model.js` — reminder claim and reschedule linkage fields; integer rating constraint.
+- `backend/src/utils/email.js` — bounded provider request timeout.
+- `backend/test/security.integration.test.js` — isolated API, ownership, race, rollback, review, profile, and mocked-email checks.
+- `frontend/src/api/authService.js`, `frontend/src/pages/patient/AppointmentDetails.jsx`, `frontend/src/components/patientComponents/AppointmentSummary.jsx`, and `frontend/src/pages/patient/PatientProfile.jsx` — date/slot consistency, notification feedback, and schema-matched profile field limits.
+
+### API and data behavior
+
+- No route or appointment state was added. Patient actions on started (`confirmed`) visits now receive HTTP 409; a patient can still cancel or reschedule a pending visit.
+- Repeated cancellation of an already-cancelled appointment now returns HTTP 409 and does not send another notification.
+- Successful booking, cancellation, and rescheduling responses add `notificationStatus` (`sent`, `failed`, `not_sent`, or `suppressed` in test mode). A mail failure does not undo the committed appointment operation.
+- Reminder duplicate/in-progress requests return HTTP 409. Failed delivery returns an error and leaves `reminderSentAt` unset so the admin can retry.
+- Reviews remain embedded in `Appointment`; the rating is now constrained to integer values 1–5. Duplicate submissions conflict rather than overwrite.
+- The optional `rescheduledTo` reference complements `rescheduledFrom`; no collection, index, or migration was introduced. Existing appointment reservations and unique indexes are unchanged.
+
+### Validation and regression results
+
+- Backend `TEST_MONGO_URI=mongodb://127.0.0.1:27017/mediqueue_security_test npm test` — **PASS, 5/5 tests**. The isolated integration suite verified patient history ownership/order, multipart profile partial updates and privileged-field rejection, cancellation/reschedule eligibility, same-slot concurrent rescheduling, failure cleanup and uncertain-commit recovery, integer/duplicate/ineligible reviews, reminder failure/retry/deduplication, and cancellation-versus-doctor-start concurrency.
+- The same backend suite reran the Phase 1 security, Phase 2.1 booking, Phase 2.2 live-queue, and Phase 2.3 consultation/prescription regression cases — **PASS**.
+- Frontend `npm test` — **PASS, 1/1** queue socket regression.
+- Targeted ESLint on changed appointment/date/booking UI files — **PASS**. `PatientProfile.jsx` still has a pre-existing `react-hooks/set-state-in-effect` finding at its authentication-loading effect; linting that file with only that existing rule disabled passes. The profile change in this phase does not alter that effect.
+- Frontend production build — **PASS**. Vite continues to report the pre-existing large JavaScript chunk advisory (~1.17 MB minified).
+- Backend JavaScript syntax checks and `git diff --check` — **PASS**. Email delivery tests stubbed Axios; no real email, patient record, deployment, or commit was used.
+
+### Remaining staging checks and limitations
+
+- Run patient and admin browser workflows in disposable staging accounts, including local calendar dates in supported client time zones and reschedule slot changes over a slow connection.
+- Validate Brevo delivery and failure behavior with a provider test sink; this phase used mocked transport rather than sending mail.
+- Confirm production MongoDB supports the existing unique indexes and verify operational monitoring for email failures and stuck reminder claims.
+- Rescheduling still uses a create-then-conditional-update compensation flow rather than a multi-document transaction. The new back-reference resolves ambiguous update outcomes, but a database outage during both the update and cleanup still requires operational reconciliation.
+- Email delivery cannot be made exactly-once across a provider timeout and a lost response: if Brevo accepted a reminder but the response was lost, retrying after the claim is released may deliver a duplicate.
+- Refund tracking remains the existing appointment metadata workflow; no payment-provider refund was initiated or tested.
+- No staging deployment or real-browser multi-session test was performed. Phase 2.4 is complete within the requested code/test scope; await approval before beginning another phase.
+
+## Phase 2.5: Admin Authentication, Management, Analytics & Reporting
+
+### Existing architecture
+
+- Admin routes are mounted in `backend/src/routes/admin.routes.js`. They use the existing JWT `protect` middleware, authenticated API rate limit, and `authorizeRoles("admin")`. Doctor administration endpoints use the equivalent guards in `backend/src/routes/doctor.routes.js`.
+- The React router protects admin pages with the existing `ProtectedRoute` role check. The dashboard and management pages call the admin API through the shared Axios service; doctor invitation and approval actions remain in their current forms and cards.
+- Doctor invitation state is stored in the existing hashed/expiring `OtpRegistration` record. OTP verification creates a doctor account and a pending, inactive doctor profile. Approval and availability are stored on the existing `Doctor` document.
+- Appointment and doctor/patient data remain in the existing MongoDB collections. Dashboard statistics, analytics, and report APIs read those collections; no new model, collection, or index was introduced.
+
+### Findings and resolutions
+
+| Severity | Finding | Resolution |
+|---|---|---|
+| 🟠 HIGH | Approval actions were not state-constrained. In particular, reactivation could promote pending/rejected doctors, and the separate doctor status endpoint could activate an unapproved profile. Admin-created profiles also inherited the model's approved/active defaults. | Added explicit transition guards and compare-and-set writes for approval actions. Direct status changes cannot activate unapproved doctors. Newly created doctor profiles are pending, inactive, and unavailable until separately approved. |
+| 🟠 HIGH | Admin deletion removed only the user or doctor record, leaving profile/schedule records orphaned and risking deletion of records referenced by appointments or loss of stored patient medical information. | Both admin deletion paths now refuse deletion when appointment history exists. Patient accounts with medical-history, allergy, medication, emergency-contact, or insurance data are also protected. For unreferenced accounts, associated profiles and schedules are removed along with the doctor user. Admin accounts cannot be deleted from user management. |
+| 🟡 MEDIUM | User/doctor lists were unbounded; doctor listing loaded all matching IDs, used unescaped regular expressions, and queried profiles one-by-one. Pagination and search input were not bounded. | Added positive pagination validation, a 100-item limit cap, bounded search text, escaped literal search, paginated user results, and a single lookup/facet aggregation for the doctor directory. |
+| 🟡 MEDIUM | Dashboard metrics counted doctor users rather than profiles, loaded appointments into application memory to calculate scheduled slot duration, and labelled that value as “wait time.” Analytics similarly loaded all appointments, used “Today” keys for all-time counts, omitted statuses, and did not fill empty days in its weekly chart. | Doctor and appointment metrics now use MongoDB counts/aggregations. The dashboard and analytics use accurate duration labels and all-time status names, include confirmed/no-show counts, and return a bounded seven-day local-date series with zero-count days. Platform reports now include rejected doctors, confirmed appointments, and no-shows. |
+| 🟡 MEDIUM | Doctor invitation returned success regardless of email failure and the form always implied the OTP had been sent. | Email delivery is awaited and returns `notificationStatus`; a failed send is explicitly reported while preserving the pending OTP. The form surfaces the failure and offers a resend action. No real email was sent in testing. |
+| ⚪ LOW | Admin dashboard status mapping read a nonexistent top-level doctor status from the paginated API response, showing pending doctors as active. Search was immediate and an older response could overwrite a later search. | UI now reads nested profile fields, represents missing profiles explicitly, debounces search, and ignores stale responses. Analytics cards and chart mappings now match the API response shape. |
+
+### API and data behavior
+
+- Admin list routes accept `page`, `limit`, and `search`; page values are bounded, `limit` cannot exceed 100, and searches are limited to 100 characters and treated literally. User-list responses now include `page`, `limit`, and `pages`.
+- Unsupported approval/status body properties and malformed IDs are rejected with HTTP 400. Invalid doctor state transitions return HTTP 409. Admin-only route authorization remains enforced server-side.
+- Doctor profile creation now yields a pending/inactive/unavailable profile. The existing approval route is the only path that can promote pending doctors.
+- Deletion returns HTTP 409 if appointment history references the account/profile. Patient accounts containing medical-record data also return HTTP 409. Successful deletion of an unreferenced doctor also removes its schedule and user record. No appointment, reservation, token, or unique index is modified.
+- Dashboard stats retain the `appointmentsToday` field and now return `avgAppointmentDurationMinutes`. Analytics uses explicit all-time keys (`totalAppointments`, `completedAppointments`, `pendingAppointments`, `confirmedAppointments`, `cancelledAppointments`, `noShowAppointments`) and seven daily records. No schema migration was required.
+- Doctor invitation responses add `notificationStatus` (`sent`, `failed`, or `suppressed` in test mode). A mail failure does not discard the hashed OTP or claim successful delivery.
+
+### Files changed
+
+- Backend: `backend/src/controllers/admin.controller.js`, `backend/src/controllers/doctor.controller.js`, `backend/src/middlewares/validationMiddleware.js`, `backend/src/routes/admin.routes.js`, and `backend/src/routes/doctor.routes.js`.
+- Tests: `backend/test/security.integration.test.js`.
+- Frontend: `frontend/src/pages/admin/AdminDashboard.jsx`, `frontend/src/pages/admin/ManageDoctors.jsx`, `frontend/src/pages/admin/Analytics.jsx`, `frontend/src/components/adminComponents/DoctorsInfo.jsx`, `frontend/src/components/adminComponents/AdminAppointmentsInfo.jsx`, `frontend/src/components/adminComponents/AnalyticsCharts.jsx`, and `frontend/src/components/adminComponents/AddDoctorForm.jsx`.
+- Documentation: `AUDIT_REPORT.md`.
+
+### Validation and regression results
+
+- Backend `TEST_MONGO_URI=mongodb://127.0.0.1:27017/mediqueue_security_test npm test` — **PASS, 5/5 tests**. The isolated integration suite verified admin role rejection, list pagination and regex escaping, invitation email failure reporting, approval/status transition conflicts, safe profile creation, history-preserving deletion, accurate dashboard/analytics/report counts, and weekly date buckets. The same suite reran the Phase 1 security and Phases 2.1–2.4 regression cases.
+- Frontend `npm test` — **PASS, 1/1 existing live-queue socket test**.
+- Frontend production build — **PASS**; Vite reports the existing large JavaScript chunk advisory (~1.17 MB minified).
+- Targeted ESLint on all changed admin UI files — **PASS**.
+- Backend `node --check` on changed JavaScript and `git diff --check` — **PASS**. Git emitted only existing LF/CRLF normalization warnings.
+- Email failure was tested with mocked Axios transport. No real email, external service, commit, or deployment was used.
+
+### Remaining staging checks and limitations
+
+- No dedicated admin browser/E2E test or production-like multi-admin concurrency test was run. Verify approval and deletion workflows with disposable staging users and real role-specific sessions.
+- Admin actions are not written to a durable audit log; no existing audit-log mechanism was found, and introducing a new logging subsystem was outside the requested change scope.
+- Profile/user cleanup is guarded by appointment-history checks but is not wrapped in a MongoDB transaction. A concurrent booking racing with deletion should be tested on a replica-set staging database; if concurrent destructive actions are expected, use transactional deletion or retain soft-deleted records.
+- Validate Brevo invitation delivery using a provider test sink and confirm the product's preferred administrator feedback for transient delivery failures.
+- No production deployment or real-browser multi-session test was performed. Phase 2.5 is complete within the requested code and isolated-test scope; wait for approval before starting another phase.
