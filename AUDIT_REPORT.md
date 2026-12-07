@@ -9,6 +9,8 @@
 
 ## A. Executive summary
 
+> **Latest validation update — Phase 3.0.1 (2026-12-07):** The isolated MongoDB security suite and replica-set transaction probe passed (6 backend tests, 0 failures, 0 skips); frontend tests passed (1/1); frontend build and isolated Docker Compose startup/proxy smoke checks passed. Full frontend lint still fails on one pre-existing `NotFound.jsx` finding. The detailed Phase 3.0.1 results below supersede earlier Phase 3.0 blocker statements where they conflict.
+
 ### Assessment
 
 **MediQueue is not demonstrated production-ready by this audit.** Phase 1 security fixes, Phase 2 booking safeguards, Phase 2.2 queue API/socket safeguards, and Phase 2.3 consultation/prescription API safeguards pass focused isolated tests, including concurrent booking, queue, and consultation writes. The frontend build and targeted changed-file lint pass, but repository-wide frontend lint still fails; full browser workflows and deployed integrations remain unverified. These results do not constitute production sign-off.
@@ -456,3 +458,242 @@ Until that evidence exists, keep remaining high-risk features and production sec
 - Profile/user cleanup is guarded by appointment-history checks but is not wrapped in a MongoDB transaction. A concurrent booking racing with deletion should be tested on a replica-set staging database; if concurrent destructive actions are expected, use transactional deletion or retain soft-deleted records.
 - Validate Brevo invitation delivery using a provider test sink and confirm the product's preferred administrator feedback for transient delivery failures.
 - No production deployment or real-browser multi-session test was performed. Phase 2.5 is complete within the requested code and isolated-test scope; wait for approval before starting another phase.
+
+## Phase 3.0 — Full Application Integration & Production Readiness Audit
+
+**Audit date:** 2026-12-07
+**Baseline:** branch `fix/ui-features`, commit `005afed`; the worktree was clean before this phase.
+**Previous reports:** no separate phase-report files were present; the earlier Phase 1–2.5 evidence is recorded in this report.
+**Overall assessment:** MediQueue is **not demonstrated production-ready**. Prior focused API tests and this phase's frontend build provide useful evidence, but the MongoDB-backed suite, complete browser workflows, and replica-set transaction checks could not be run in this environment.
+
+### Status categories
+
+- **Fixed and tested** — the change has direct verification in this phase.
+- **Fixed but partially verified** — the change is present, but a required runtime or integration check remains.
+- **Not fixed** — a confirmed issue remains unresolved.
+- **Requires staging verification** — the result depends on deployment, browser, real infrastructure, or external services unavailable here.
+
+### 1. Architecture and integration assessment
+
+- **Fixed but partially verified:** The application uses a React/Vite JavaScript frontend, Express 5 REST API, Mongoose/MongoDB persistence, cookie-based authentication, and a raw WebSocket endpoint for queue invalidations. REST remains the queue source of truth; clients refetch authorized state after invalidation events.
+- **Fixed but partially verified:** Existing tests exercise security, booking, queue, consultation, patient experience, and admin API paths in one MongoDB integration suite, plus a focused frontend socket test. There is no browser end-to-end suite in the repository.
+- **Fixed and tested:** The worktree was clean at the start of this phase, and the repository contains no separate phase-report files beyond this report.
+
+### 2–5. Patient, doctor, admin and cross-module workflows
+
+| Workflow / integration | Phase 3.0 result |
+|---|---|
+| Patient registration through booking, history, queue, cancellation/reschedule, profile, consultation/review, and logout | **Requires staging verification.** The full browser journey and multi-role isolation were not run. Prior focused API coverage is documented in Phases 1–2.4 below; it was not re-executed because MongoDB was unavailable. |
+| Doctor invitation/OTP/approval through schedule, queue, consultation, and completion | **Requires staging verification.** The full browser journey and suspended/deactivated doctor behavior were not run end-to-end. Earlier focused API checks are recorded in prior sections. |
+| Admin login, dashboard, directory, invitation, approvals, deletion, analytics and reports | **Requires staging verification.** Prior API and local UI observations are documented in Phase 2.5; this phase could not rerun database-backed admin scenarios. |
+| Booking, queue and consultation invariants | **Fixed but partially verified.** Prior isolated tests cover slot uniqueness/races, queue transitions and authorization, consultation ownership/lifecycle, and payload-free WebSocket invalidations. The integration suite could not be rerun in this environment. |
+| Notification state and email failure behavior | **Fixed but partially verified.** Prior tests use mocked email transport and cover notification feedback; no provider test sink or real delivery was used in this phase. |
+| Cancellation, rescheduling and booking races across multiple MongoDB documents | **Fixed but partially verified.** Rescheduling has a compensating create-then-conditional-update flow and uncertain-commit back-reference, but it is not a MongoDB transaction. Replica-set concurrency behavior remains untested. |
+
+### 6. Security and cross-role isolation
+
+- **Fixed but partially verified:** The earlier focused API suite covers cookie-only sessions, ownership/role boundaries, OTP, refresh rotation/reuse, logout invalidation, upload validation, and server-derived WebSocket rooms. The local MongoDB integration suite failed to connect during this phase, so those checks were not repeated.
+- **Fixed but partially verified:** Added an append-only `AdminAuditLog` model and records for doctor invitations, email verification, approval transitions, admin doctor profile/status changes, doctor deletion, and user deletion. Each record stores actor ID, action, target type/ID, timestamp, and success/partial outcome; it intentionally excludes email addresses, tokens, OTPs, and medical information. Mongoose marks event fields immutable, and no audit-read or audit-mutation route is exposed.
+- **Fixed but partially verified:** Audit-log assertions were added to the isolated integration suite, including a failed-delivery invitation, an approval race, and successful deletion. Those assertions could not run without MongoDB.
+- **Requires staging verification:** The audit model's immutability is application-level, not tamper-proof against database operators or direct database credentials. Production database permissions, retention, access review, and any audit-reader workflow need explicit operational controls.
+- **Not fixed:** No application-wide audit of failed admin attempts was added; the new log covers completed administrative changes (including partial invitation delivery), not every rejected request.
+
+### 7–8. Concurrency, database integrity and replica-set transactions
+
+- **Fixed but partially verified:** Prior Phase 2.1–2.5 results describe unique booking indexes and conditional single-document writes. This phase did not independently verify them because the local MongoDB service was unavailable.
+- **Not fixed:** Multi-document operations remain non-transactional. Confirmed examples include user/profile creation during OTP completion, profile updates that write both patient and user documents, and doctor/user/schedule deletion after an appointment-existence precheck. In particular, deletion can race a booking between the precheck and removal, leaving a dangling appointment reference. Rescheduling uses compensation rather than a transaction.
+- **Requires staging verification:** A replica-set-enabled MongoDB environment is required to validate transactional behavior. Neither `mongod` nor a running Docker daemon was available, so no replica-set transactions or MongoDB staging tests were run. The production Compose file currently starts a standalone MongoDB container, not a replica set.
+- **Fixed but partially verified:** Audit-log indexes were added for actor/time and target/time lookups, and backend startup now awaits their initialization. Runtime index creation was not exercised in this phase.
+
+### 9–10. WebSocket, cookies, deployment and external services
+
+- **Fixed but partially verified:** Updated `docker-compose.yml` so the production backend no longer overrides `FRONTEND_URL` with a localhost-only value; the value now comes from the deployment environment file and production environment validation can reject an unset/invalid origin.
+- **Fixed and tested:** The backend Compose health check now probes its own `/api/health` endpoint rather than a hard-coded external deployment URL. `docker compose -f docker-compose.yml config --quiet` passed; Docker emitted only the existing obsolete `version`-attribute warning.
+- **Requires staging verification:** HTTPS/Secure/HttpOnly/SameSite cookies, real CORS origin and credentials, WebSocket upgrade/reconnect, proxy behavior, logout/expiry cleanup, and REST fallback were not exercised through deployed frontend/backend origins.
+- **Requires staging verification:** Brevo and ImageKit were not contacted. Email behavior is covered by prior mocked tests; provider success/failure, upload authorization and provider failure handling still need a safe staging environment and test sink.
+- **Not fixed:** The production Compose MongoDB service is standalone. It cannot provide replica-set transaction behavior; do not treat it as satisfying the replica-set staging requirement.
+
+### 11. Admin audit logging
+
+- **Fixed but partially verified:** Added `backend/src/models/adminAuditLog.model.js` and `backend/src/utils/adminAudit.js`; admin controllers now append records for invitation, verification, approval, profile/status management, and deletion. The model adds the `admin_audit_logs` collection and two compound indexes. Startup awaits model/index initialization. No REST route or API response shape was added.
+- **Requires staging verification:** The backend integration assertions for audit persistence and action accuracy have not run because MongoDB was unavailable. Verify index creation and write permissions against the actual deployment database before release.
+- **Requires staging verification:** Audit writes occur after the associated business mutation. If the audit insert fails, the API reports an error, but the business mutation may already have committed; production monitoring and operational reconciliation are needed.
+
+### 12. Performance and reliability
+
+- **Not fixed:** `frontend npm run lint` fails with **21 errors and 1 warning** in existing frontend files. No unrelated UI edits were made as part of this phase.
+- **Not fixed:** `frontend npm run build` passes but emits a **1,167.54 kB minified JavaScript chunk** warning (317.94 kB gzip). No bundle-splitting change was made without route-level performance evidence.
+- **Requires staging verification:** Query-plan/load testing, production database health/backup/restore, memory/resource behavior, and application behavior under proxy/network failure were not performed.
+
+### 13–16. Files changed, API/schema changes and verification results
+
+| File | Change |
+|---|---|
+| `backend/src/models/adminAuditLog.model.js` | Added immutable audit event fields and actor/target timestamp indexes. |
+| `backend/src/utils/adminAudit.js` | Added a shared audit-record writer. |
+| `backend/src/controllers/admin.controller.js` | Record invitation, verification, approval, and user-deletion outcomes. |
+| `backend/src/controllers/doctor.controller.js` | Record admin doctor profile, status and deletion changes. |
+| `backend/src/db/db.js` | Await audit model/index initialization at database startup. |
+| `backend/test/security.integration.test.js` | Added audit persistence/outcome assertions and cleanup. |
+| `docker-compose.yml` | Use deployment-provided `FRONTEND_URL`; make backend health check local to the container. |
+| `AUDIT_REPORT.md` | Record this Phase 3.0 assessment and remaining verification gaps. |
+
+No dependency, REST route, appointment schema, medical record, or appointment-index change was introduced. The new collection requires the application database principal to create indexes and insert audit records.
+
+| Check | Result |
+|---|---|
+| Backend `npm test` without `TEST_MONGO_URI` | **4 passed; 1 MongoDB integration test skipped.** |
+| Backend `npm test` with `TEST_MONGO_URI=mongodb://127.0.0.1:27017/mediqueue_security_test` | **Blocked/fail:** `ECONNREFUSED 127.0.0.1:27017`; no test database service was running. |
+| Backend `node --check` on changed JavaScript | **PASS.** |
+| Frontend `npm test` | **PASS, 1/1** queue socket test. |
+| Frontend `npm run build` | **PASS**, with the large-chunk advisory above. |
+| Frontend `npm run lint` | **FAIL**, 21 errors and 1 warning. |
+| `docker compose -f docker-compose.yml config --quiet` | **PASS**, with an obsolete Compose `version` warning. |
+| `git diff --check` | **PASS**, with Git's existing LF/CRLF normalization warning for `doctor.controller.js`. |
+
+### 17–18. Remaining staging checks and final readiness
+
+- **Requires staging verification:** Run the full patient, doctor and admin browser workflows with disposable accounts and an isolated replica-set database; include cross-role/IDOR checks, same-slot booking, cancellation-vs-consultation, reschedule-vs-booking, multi-admin state changes, and deletion-vs-booking races.
+- **Requires staging verification:** Verify appointment index initialization and legacy active reservation data against a sanitized staging database; confirm clinic timezone, production origins/cookies, WebSocket proxy and reconnect, and REST fallback.
+- **Requires staging verification:** Run mocked Brevo/ImageKit flows, then provider test-sink checks; validate invitation/booking/cancellation/reschedule/reminder delivery feedback without real patient data.
+- **Not fixed:** Multi-document transactional boundaries, frontend lint failures, and the large-bundle advisory remain open.
+- **Final assessment:** **Not production-ready / release approval not supported by available evidence.** Local helper tests and frontend build pass, but full workflows, replica-set transaction safety, production integrations, and staging security checks remain unverified. Stop after Phase 3.0; do not deploy or begin another phase without explicit approval.
+
+## Phase 3.0.1 — Integration Validation & Blocker Resolution
+
+**Validation date:** 2026-12-07
+**Status:** This is the latest validation snapshot. It supersedes Phase 3.0 test-blocker, lint-count, bundle-size, and Docker-runtime statements above where updated results are recorded here.
+**Overall assessment:** MediQueue is **not demonstrated production-ready**. Local integration and container checks now pass, but application-level multi-document transaction safety, a remaining lint error, complete role-based browser workflows, and staging integrations remain unresolved or unverified.
+
+### 1. MongoDB connection failure — **Fixed and tested**
+
+- The earlier `ECONNREFUSED 127.0.0.1:27017` was caused by the local MongoDB service not running while Docker Desktop was stopped. The loopback test URI parsed correctly; the failure was a refused TCP connection, not an invalid URI or environment-variable name.
+- The backend integration suite reads `TEST_MONGO_URI` and explicitly requires a local MongoDB URI with the database path `/mediqueue_security_test`. The backend application itself uses `MONGO_URI`; the two variables serve different purposes.
+- After MongoDB became available, the suite connected to the dedicated `mediqueue_security_test` database, initialized required indexes, ran using generated synthetic accounts and mocked email delivery, and cleaned up. A post-run check found all seven test collections empty.
+- No production credentials, real patient data, or real email delivery were used.
+
+### 2. Test environment — **Fixed and tested**
+
+- The backend integration setup now closes the Mongoose connection if database setup fails, initializes models/indexes before requests, and disconnects after cleanup.
+- A separate `TEST_MONGO_REPLICA_URI` points to the local-only `mediqueue_transaction_test` database on an isolated MongoDB 7 replica set (`rs0`).
+- Backend startup awaits appointment and audit-log index initialization before accepting requests.
+- The replica-set container, isolated application containers, temporary volume/network, and test-built application images were removed after validation. The pre-existing development containers were left running and unchanged.
+
+### 3. Backend integration results — **Fixed and tested**
+
+`backend npm test` completed with **6 passed, 0 failed, 0 skipped**:
+
+- Four focused helper/configuration tests passed.
+- The MongoDB-backed security integration test passed. It exercises synthetic patient/doctor/admin identities and includes cookie auth, refresh rotation/reuse and logout invalidation, role/ownership boundaries, simultaneous same-slot bookings, reservation release, concurrent cancellation-versus-start, rescheduling/cleanup, queue transitions and races, WebSocket authorization/room isolation/auth expiry, consultation ownership and concurrent submissions, structured prescription persistence, admin pagination/search/analytics, and representative admin audit persistence/outcomes.
+- The standalone replica-set commit/rollback test passed (details below).
+
+The backend emitted a pre-existing Mongoose deprecation warning for `findOneAndUpdate({ new: true })`; it did not fail the suite. Integration tests assert representative flows and do not replace staging checks or exhaustive coverage of every endpoint.
+
+### 4. Replica-set transaction probe — **Fixed and tested; application behavior remains not fixed**
+
+- The isolated MongoDB 7 server reported `setName: rs0` and `isWritablePrimary: true`.
+- A real Mongoose session transaction inserted into two temporary collections, deliberately threw, and verified both inserts rolled back. A second transaction committed both inserts successfully. The session ended and both temporary collections were removed.
+- This verifies MongoDB transaction capability and the test URI/session configuration only. **The application does not currently wrap its multi-document business operations in transactions.** The production Compose MongoDB service is standalone, so it cannot provide replica-set transaction semantics.
+
+### 5. Booking, queue, and consultation concurrency — **Fixed and tested, with application transaction limits**
+
+- Two concurrent requests for the same booking slot produced one success and one conflict. Booking/reservation index initialization was exercised by the integration setup.
+- Cancellation-versus-consultation-start race assertions verified a single valid terminal outcome and matching reservation state. Rescheduling tests cover simultaneous target-slot reservations and compensation/cleanup after simulated failures.
+- Queue transition and consultation submission races produced only the expected single winner. Structured prescription fields persisted and patient access to completed records was covered.
+- These are single-document/conditional-write and reservation-level results; they do not prove atomicity for all multi-document operations. Profile/user creation and cleanup, profile edits, and related multi-document deletes remain non-transactional.
+
+### 6. Admin audit log — **Fixed and tested, with a consistency limitation**
+
+- The schema stores only immutable-at-the-Mongoose-layer actor, action, target type/ID, outcome, and creation timestamp fields. It contains no password, OTP, access/refresh token, email, or medical-history field. Two indexes support actor/time and target/time queries.
+- Integration assertions verified the administrator actor and target, a partial invitation outcome when mocked email delivery fails, failure outcomes for rejected/racing approval attempts, successful approval/deletion records, and audit persistence. Audit fields are generated by Mongoose timestamps; exact timestamp precision was not separately asserted.
+- No audit-log read or mutation API route is exposed. The integration test confirmed the proposed admin audit-log URL returns 404; role-by-role calls to a non-existent audit route were not separately enumerated. Mongoose `immutable` is an application-level restriction, **not database-enforced tamper-proofing**.
+- Audit writes are awaited and failures are surfaced rather than silently ignored. However, the audit insert occurs after the business mutation. If that insert fails, the API can return an error after the mutation has committed; no audit-write-failure fault injection was performed, and neither rollback nor an outbox/retry mechanism exists. This remains a consistency risk requiring a production policy and staging verification; do not interpret a failed API response as proof that the business action did not occur.
+
+### 7. Docker Compose — **Fixed and tested in an isolated local stack**
+
+- `docker compose -f docker-compose.yml config --quiet` passed. Compose reports only the existing obsolete `version` attribute warning.
+- A temporary, isolated Compose override used unique service/container names, a separate database volume, a private project network, a loopback-only frontend port, and synthetic throwaway secrets. It explicitly excluded `backend/.env`; no mail or external production service was contacted.
+- Startup order was observed: MongoDB became healthy, backend became healthy, and frontend started after backend health. The backend health endpoint returned `{"status":"ok", ...}` through the built Nginx frontend at `/api/health`, verifying internal networking and the same-origin API proxy. The browser loaded `/login` through that frontend.
+- The backend container health check and `depends_on: service_healthy` behavior worked. The frontend has no health check; only its HTTP response and proxied health request were verified. Restart/failure recovery was not fault-injected. Clean shutdown of the isolated stack succeeded.
+- The production Compose database remains standalone; Compose validation does not establish replica-set behavior.
+
+### 8. ESLint — **Not fixed: one pre-existing error remains**
+
+- The Phase 3.0 baseline was **21 errors and 1 warning**. Current full `frontend npm run lint` reports **1 error and 0 warnings**.
+- **Remaining finding:** `frontend/src/pages/public/NotFound.jsx:11` calls `setIsLoaded(true)` synchronously inside a mount effect (`react-hooks/set-state-in-effect`). The file was not changed in Phase 3.0.1; this is pre-existing and unrelated to the integration fixes. It is a maintainability/performance lint risk; no separate runtime defect was established. It was left unchanged to avoid unrelated UI work.
+- Earlier effect/dependency and component-export findings in `DoctorSelection.jsx`, `PatientNav.jsx`, `PatientProfileView.jsx`, `PatientProfile.jsx`, and notification context files are no longer reported. The DoctorSelection initial fetch now follows the repository’s deferred-and-cleaned-up effect pattern. The `process` global finding in `vite.config.js` was configuration-related and resolved by declaring Node globals in ESLint configuration.
+- No finding currently reported by the full lint run was introduced by Phase 3.0.1. **Do not claim repository-wide lint success.**
+
+### 9. Frontend tests, build, and bundle — **Fixed and tested**
+
+- `frontend npm test`: **1 passed, 0 failed, 0 skipped** (live-queue socket deduplication, reconnect, and auth-expiry behavior).
+- `frontend npm run build`: passed locally and in the isolated Docker image build.
+- Route-level lazy loading and a Suspense fallback reduced the initial entry chunk. Current output: entry `284.43 kB` minified (`94.20 kB` gzip), Analytics route `387.36 kB` (`114.93 kB` gzip), and BookAppointment route `199.55 kB` (`52.37 kB` gzip); no chunk exceeds Vite’s 500 kB advisory threshold.
+- The largest remaining route chunks are Analytics and BookAppointment. Source inspection found no separate heavyweight chart package imported by the analytics chart component; no bundle-analyzer dependency or further optimization was added, so package-by-package byte attribution was not measured.
+- During the isolated image builds, npm reported audit advisories for the lockfile dependency trees (backend: 16, including 2 critical; frontend: 17, including 1 critical). These advisories were not triaged or changed in this validation phase and require dependency/security review before release.
+
+### 10. Browser workflows — **Partially verified; full workflows blocked**
+
+- A browser smoke test rendered the public home page and login page on the existing dev frontend.
+- The isolated production-style frontend rendered `/login`; its cookie-refresh request used the same-origin URL `/api/auth/refresh-token` through Nginx and received **401**, expected because no test account/cookie was supplied. This confirms frontend-to-backend routing, not successful authentication.
+- No patient, doctor, or admin accounts were created for browser testing. Full role workflows, cookie persistence/rotation in a browser, cross-role UI access, queue multi-session updates, and WebSocket proxy behavior remain **not verified**. No real email or patient data was used.
+
+### 11. Regression and compatibility — **Fixed and tested in the covered suites**
+
+- Backend security/integration suite: **1 database integration test plus 4 focused tests passed**, alongside the transaction probe; total **6/6 passed**.
+- Frontend socket suite: **1/1 passed**. Production frontend and backend images built successfully; same-origin API proxy and local health endpoint passed.
+- Covered regressions include booking and reschedule reservation behavior, cancellation/start race, role/ownership authorization, refresh/logout, queue transitions/socket authorization, consultation concurrency/prescription persistence, and representative admin management/analytics/audit scenarios.
+- External email provider delivery, ImageKit upload provider behavior, deployed cookies/CORS, clinic timezone/DST behavior, and full browser REST fallback remain unverified.
+
+### 12. Files changed and reasons
+
+| File | Reason |
+|---|---|
+| `backend/src/models/adminAuditLog.model.js` | Define the audit event shape, Mongoose immutability, timestamps, and indexes. |
+| `backend/src/utils/adminAudit.js` | Centralize awaited audit writes. |
+| `backend/src/controllers/admin.controller.js` | Record administrator invitation, verification, approval, and user-deletion outcomes. |
+| `backend/src/controllers/doctor.controller.js` | Record administrator doctor-profile, status, and deletion outcomes. |
+| `backend/src/db/db.js` | Await appointment and audit index initialization during database startup. |
+| `backend/test/security.integration.test.js` | Exercise audit persistence/outcomes and the broader isolated security/regression suite; ensure setup/cleanup behavior. |
+| `backend/test/transactions.integration.test.js` | Verify actual replica-set transaction commit and rollback using a separate test database. |
+| `docker-compose.yml` | Use deployment-provided frontend origin, local backend health check, and health-gated service startup. |
+| `frontend/src/api/axiosConfig.js` | Use same-origin `/api` by default for the production Nginx proxy. |
+| `frontend/vite.config.js` | Route dev API/WebSocket proxy targets using the configured backend origin. |
+| `frontend/src/App.jsx` | Lazy-load route modules and provide a loading fallback to reduce the initial bundle. |
+| `frontend/eslint.config.js` | Declare Node globals for the Vite config file. |
+| `frontend/src/components/patientComponents/DoctorSelection.jsx` | Resolve effect dependencies/state handling and defer/clean up initial fetching. |
+| `frontend/src/components/patientComponents/PatientNav.jsx` | Derive displayed auth errors rather than setting derived state in an effect. |
+| `frontend/src/pages/patient/PatientProfile.jsx` | Derive displayed auth errors rather than setting derived state in an effect. |
+| `frontend/src/components/patientComponents/PatientProfileView.jsx` | Move render-created subcomponents out of render and remove an unused import. |
+| `frontend/src/context/NotificationContext.jsx` | Replaced to separate non-component context exports for React Refresh lint. |
+| `frontend/src/context/NotificationContext.js` | Hold the shared notification context separately. |
+| `frontend/src/context/NotificationProvider.jsx` | Hold the provider component separately. |
+| `frontend/src/context/useNotification.js` | Hold the notification hook separately. |
+| `frontend/src/components/common/NotificationBell.jsx` | Update the hook import after the context split. |
+| `frontend/src/components/common/ToastContainer.jsx` | Update the hook import after the context split. |
+| `AUDIT_REPORT.md` | Record the Phase 3.0.1 evidence, classifications, and remaining blockers. |
+
+No dependency manifest was changed. No production service, deployment, or commit was performed.
+
+### 13. Remaining blockers and classifications
+
+- **Not fixed:** Application multi-document mutations remain non-transactional; the standalone production Compose MongoDB cannot provide transactions.
+- **Not fixed:** One pre-existing frontend lint error remains at `NotFound.jsx:11`.
+- **Fixed but partially verified:** Audit records are awaited and tested for representative successful/partial/failure outcomes, but audit/business writes are not atomic and failed audit persistence was not fault-injected.
+- **Blocked by environment/scope:** Full patient/doctor/admin browser journeys require disposable role accounts and a safe mail sink; no such browser accounts or mail sink were configured.
+- **Requires staging verification:** Production cookie/CORS/WebSocket behavior, external mail/upload providers, restart/recovery, operational audit access/retention, and deployed database permissions.
+- **Requires security review:** npm reported 16 backend and 17 frontend dependency audit advisories during image builds; exact affected packages and upgrade safety were not investigated in this phase.
+- **Fixed and tested:** Local integration test database, replica-set transaction capability probe, frontend unit test/build, Compose health ordering, same-origin proxy smoke, and clean teardown.
+
+### 14. Exact staging checks still required
+
+1. Run role-based browser journeys with disposable patient, doctor, and admin accounts through the production-like HTTPS origin; verify cookie creation, refresh rotation, logout invalidation, role/ownership isolation, and no stale state after mutations.
+2. Verify WebSocket upgrades, authenticated room isolation, reconnect/auth expiry, and REST fallback through the real reverse proxy with at least two isolated browser sessions.
+3. Before release, decide and implement the required consistency contract for audit-write failure. Verify with fault injection that successful sensitive mutations cannot silently lack audit records; if atomicity is required, use a replica-set transaction or a durable outbox, not an in-memory retry.
+4. Run all application multi-document workflows on a replica-set staging database and verify atomicity/compensation, including profile/user creation and deletion, profile updates, reschedule recovery, and booking-versus-deletion races. The current transaction probe alone is insufficient.
+5. Verify production database user permissions, index creation, backup/restore, audit retention/access controls, and sanitized legacy reservation data.
+6. Exercise Brevo using a provider test sink and ImageKit using safe test credentials; do not use real patient data or send real mail.
+7. Resolve or explicitly disposition the remaining `NotFound.jsx:11` lint finding, rerun full frontend lint, and triage the npm audit advisories before approving a release.
+8. Revalidate deployment environment values, allowed frontend origins, secure cookie flags, health/restart behavior, and clinic timezone/DST rules in staging.
+
+**Final Phase 3.0.1 assessment:** Local integration and isolated Docker validation passed, but production readiness is **not established**. Do not deploy or start another phase without explicit approval.

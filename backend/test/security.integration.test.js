@@ -30,12 +30,19 @@ test(
     const { default: Appointment } = await import("../src/models/appointment.model.js");
     const { default: Schedule } = await import("../src/models/Schedule.model.js");
     const { default: OtpRegistration } = await import("../src/models/otp.model.js");
+    const { default: AdminAuditLog } = await import("../src/models/adminAuditLog.model.js");
     const { generateAccessToken } = await import("../src/utils/generateToken.js");
     const { generateNumericOtp, hashOtp } = await import("../src/utils/otp.js");
     const { hashPassword } = await import("../src/utils/password.js");
 
-    await mongoose.connect(testMongoUri);
-    await Appointment.init();
+    try {
+      await mongoose.connect(testMongoUri);
+      await Appointment.init();
+      await AdminAuditLog.init();
+    } catch (error) {
+      await mongoose.disconnect();
+      throw error;
+    }
     const runId = randomBytes(8).toString("hex");
     const emails = {
       patientA: `security-${runId}-patient-a@example.test`,
@@ -1810,6 +1817,14 @@ test(
       });
       assert.ok(persistedInvitation?.otpHash);
       assert.equal(persistedInvitation?.otp, undefined);
+      const invitationAudit = await AdminAuditLog.findOne({
+        actor: adminUser._id,
+        action: "doctor.invitation_created",
+        targetId: persistedInvitation._id,
+      });
+      assert.equal(invitationAudit?.outcome, "partial");
+      assert.equal(invitationAudit?.targetType, "doctor_invitation");
+      assert.equal(invitationAudit?.email, undefined);
 
       const managedDoctorUser = await User.create({
         name: "Managed Doctor",
@@ -1880,12 +1895,34 @@ test(
         409
       );
       assert.equal(
+        await AdminAuditLog.countDocuments({
+          actor: adminUser._id,
+          action: "doctor.approve",
+          targetId: managedDoctor._id,
+          outcome: "failure",
+        }),
+        2
+      );
+      assert.equal(
         (await request(`/api/admin/doctors/${managedDoctor._id}/approval`, {
           method: "PATCH",
           token: tokens.admin,
           body: { action: "suspend" },
         })).status,
         200
+      );
+      assert.equal(
+        await AdminAuditLog.countDocuments({
+          actor: adminUser._id,
+          action: "doctor.approve",
+          targetId: managedDoctor._id,
+          outcome: "success",
+        }),
+        1
+      );
+      assert.equal(
+        (await request("/api/admin/audit-logs", { token: tokens.admin })).status,
+        404
       );
       assert.equal(
         (await request(`/api/admin/doctors/${managedDoctor._id}/approval`, {
@@ -2013,6 +2050,14 @@ test(
       assert.equal(await User.findById(removableDoctorUser._id), null);
       assert.equal(await Doctor.findById(removableDoctor._id), null);
       assert.equal(await Schedule.exists({ doctor: removableDoctor._id }), null);
+      assert.equal(
+        await AdminAuditLog.countDocuments({
+          actor: adminUser._id,
+          action: "user.deleted",
+          targetId: removableDoctorUser._id,
+        }),
+        1
+      );
 
       const directDeleteUser = await User.create({
         name: "Direct Delete Doctor",
@@ -2231,6 +2276,7 @@ test(
         Patient.deleteMany({ user: { $in: userIds } }),
         Doctor.deleteMany({ user: { $in: userIds } }),
         OtpRegistration.deleteMany({ email: { $in: allEmails } }),
+        AdminAuditLog.deleteMany({ actor: { $in: userIds } }),
         User.deleteMany({ _id: { $in: userIds } }),
       ]);
       await mongoose.disconnect();

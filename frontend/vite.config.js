@@ -2,6 +2,11 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
+const apiTarget = new URL(
+  process.env.VITE_API_URL || 'http://localhost:3000',
+  'http://localhost:3000'
+).origin
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
 
@@ -10,11 +15,11 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: process.env.VITE_API_URL || 'http://localhost:3000',
+        target: apiTarget,
         changeOrigin: true,
       },
       '/ws': {
-        target: process.env.VITE_API_URL || 'http://localhost:3000',
+        target: apiTarget,
         ws: true,
       },
     },

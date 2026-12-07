@@ -16,13 +16,6 @@ const DoctorSelection = ({ selectedDoctorId, onSelectDoctor }) => {
   // Fetch doctors with pagination
   const fetchDoctors = useCallback(async (pageNum = 1) => {
     try {
-      if (pageNum === 1) {
-        setLoading(true)
-      } else {
-        setIsLoadingMore(true)
-      }
-      setError('')
-
       const data = await authService.getAllDoctors()
       const doctorList = Array.isArray(data?.doctors) ? data.doctors : []
       
@@ -39,18 +32,20 @@ const DoctorSelection = ({ selectedDoctorId, onSelectDoctor }) => {
       
       // Check if there are more doctors to fetch
       setHasMore(endIndex < doctorList.length)
+      setError('')
     } catch (err) {
       setError(err?.response?.data?.message || 'Failed to load doctors')
     } finally {
       setLoading(false)
-      setIsLoadingMore(false)
+      if (pageNum > 1) setIsLoadingMore(false)
     }
   }, [])
 
   // Initial fetch
   useEffect(() => {
-    fetchDoctors(1)
-  }, [])
+    const timer = setTimeout(() => fetchDoctors(1), 0)
+    return () => clearTimeout(timer)
+  }, [fetchDoctors])
 
   // Handle scroll to load more
   const handleScroll = useCallback(() => {
@@ -62,6 +57,7 @@ const DoctorSelection = ({ selectedDoctorId, onSelectDoctor }) => {
     // Load more when user scrolls to 80% or more
     if (scrolledPercentage > 0.8) {
       setPage(prev => prev + 1)
+      setIsLoadingMore(true)
       fetchDoctors(page + 1)
     }
   }, [isLoadingMore, hasMore, page, fetchDoctors])

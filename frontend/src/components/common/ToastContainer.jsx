@@ -1,6 +1,6 @@
 import React from 'react'
 import { X, CheckCircle, XCircle, AlertTriangle, Info } from 'lucide-react'
-import { useNotification } from '../context/NotificationContext'
+import { useNotification } from '../context/useNotification'
 
 const STYLES = {
   success: {

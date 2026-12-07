@@ -1,8 +1,5 @@
-import React, { createContext, useCallback, useContext, useReducer } from 'react'
-
-// ─── Types ────────────────────────────────────────────────────────────────────
-// toast: { id, type ('success'|'error'|'warning'|'info'), message, duration }
-// notification: { id, type, title, message, read, createdAt }
+import React, { useCallback, useReducer } from 'react'
+import { NotificationContext } from './NotificationContext'
 
 let _nextId = 1
 const uid = () => _nextId++
@@ -38,12 +35,9 @@ function reducer(state, action) {
   }
 }
 
-export const NotificationContext = createContext(null)
-
-export const NotificationProvider = ({ children }) => {
+const NotificationProvider = ({ children }) => {
   const [state, dispatch] = useReducer(reducer, initialState)
 
-  // ── Toast API ───────────────────────────────────────────────────────────────
   const showToast = useCallback((type, message, duration = 4000) => {
     const id = uid()
     dispatch({ type: 'ADD_TOAST', payload: { id, type, message, duration } })
@@ -55,14 +49,12 @@ export const NotificationProvider = ({ children }) => {
 
   const toast = {
     success: (msg, dur) => showToast('success', msg, dur),
-    error:   (msg, dur) => showToast('error',   msg, dur),
+    error: (msg, dur) => showToast('error', msg, dur),
     warning: (msg, dur) => showToast('warning', msg, dur),
-    info:    (msg, dur) => showToast('info',    msg, dur),
+    info: (msg, dur) => showToast('info', msg, dur),
   }
 
   const dismissToast = useCallback((id) => dispatch({ type: 'REMOVE_TOAST', id }), [])
-
-  // ── In-app notification API ─────────────────────────────────────────────────
   const addNotification = useCallback((type, title, message) => {
     const id = uid()
     dispatch({
@@ -71,12 +63,10 @@ export const NotificationProvider = ({ children }) => {
     })
     return id
   }, [])
-
   const markRead = useCallback((id) => dispatch({ type: 'MARK_READ', id }), [])
   const markAllRead = useCallback(() => dispatch({ type: 'MARK_ALL_READ' }), [])
   const removeNotification = useCallback((id) => dispatch({ type: 'REMOVE_NOTIFICATION', id }), [])
   const clearAll = useCallback(() => dispatch({ type: 'CLEAR_ALL' }), [])
-
   const unreadCount = state.notifications.filter(n => !n.read).length
 
   return (
@@ -99,8 +89,4 @@ export const NotificationProvider = ({ children }) => {
   )
 }
 
-export const useNotification = () => {
-  const ctx = useContext(NotificationContext)
-  if (!ctx) throw new Error('useNotification must be used within NotificationProvider')
-  return ctx
-}
+export default NotificationProvider

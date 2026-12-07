@@ -60,6 +60,10 @@ const PatientProfile = () => {
     policyNumber: "",
     groupNumber: ""
   });
+  const showLoading = authLoading || (isAuthenticated && loading);
+  const displayError = !authLoading && !isAuthenticated
+    ? "Please login again to load patient profile."
+    : error;
 
   const openFilePicker = () => {
     if (fileInputRef.current) {
@@ -70,12 +74,7 @@ const PatientProfile = () => {
   };
 
   useEffect(() => {
-    if (authLoading) return;
-    if (!isAuthenticated) {
-      setLoading(false);
-      setError("Please login again to load patient profile.");
-      return;
-    }
+    if (authLoading || !isAuthenticated) return;
 
     const fetchMyPatient = async () => {
       try {
@@ -233,7 +232,7 @@ const PatientProfile = () => {
 
   // ==========================================================================================================================================================================
 
-  if (loading) {
+  if (showLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center px-4 py-10">
         <div role="status" className="glass-card w-full max-w-sm rounded-3xl p-8 text-center">
@@ -244,7 +243,7 @@ const PatientProfile = () => {
     );
   }
 
-  if (error && !patientUserId) {
+  if (displayError && !patientUserId) {
     return (
       <div className="flex min-h-screen items-center justify-center px-4 py-10">
         <div className="glass-card mx-auto w-full max-w-sm rounded-3xl p-6 sm:p-8">
@@ -254,7 +253,7 @@ const PatientProfile = () => {
             </div>
             <h2 className="text-lg font-bold text-gray-900">Unable to load profile</h2>
           </div>
-          <p className="mb-6 text-sm leading-6 text-gray-600">{error}</p>
+          <p className="mb-6 text-sm leading-6 text-gray-600">{displayError}</p>
           <button
             className="w-full rounded-xl bg-linear-to-r from-indigo-600 to-cyan-500 px-4 py-3 text-sm font-semibold text-white shadow-md shadow-indigo-200 transition hover:-translate-y-0.5"
             onClick={() => window.location.reload()}

@@ -5,6 +5,7 @@ import Schedule from "../models/Schedule.model.js";
 import mongoose from "mongoose";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { uploadImageToImageKit } from "../utils/uploadImage.js";
+import { recordAdminAudit } from "../utils/adminAudit.js";
 import {
   ConflictError,
   ForbiddenError,
@@ -83,6 +84,13 @@ export const createDoctorProfile = asyncHandler(async (req, res) => {
       status: "inactive",
       isAvailable: false,
       verificationStatus: "pending",
+    });
+
+    await recordAdminAudit({
+      actorId: req.user._id,
+      action: "doctor.profile_created",
+      targetType: "doctor",
+      targetId: doctor._id,
     });
 
     // Populate user data
@@ -215,6 +223,15 @@ export const updateDoctorProfile = asyncHandler(async (req, res) => {
       runValidators: true,
     }).populate("user", "name email");
 
+    if (req.user.role === "admin" && Object.keys(updates).length > 0) {
+      await recordAdminAudit({
+        actorId: req.user._id,
+        action: "doctor.profile_updated",
+        targetType: "doctor",
+        targetId: doctor._id,
+      });
+    }
+
     res.status(200).json({
       success: true,
       message: "Doctor profile updated successfully",
@@ -274,6 +291,13 @@ export const updateDoctorStatus = asyncHandler(async (req, res) => {
 
     const verificationStatus = currentDoctor.verificationStatus || "approved";
     if (status !== "inactive" && verificationStatus !== "approved") {
+      await recordAdminAudit({
+        actorId: req.user._id,
+        action: `doctor.status_${status}`,
+        targetType: "doctor",
+        targetId: currentDoctor._id,
+        outcome: "failure",
+      });
       throw new ConflictError("Only approved doctors can be activated or placed on leave");
     }
 
@@ -299,9 +323,23 @@ export const updateDoctorStatus = asyncHandler(async (req, res) => {
     );
 
     if (result.matchedCount !== 1) {
+      await recordAdminAudit({
+        actorId: req.user._id,
+        action: `doctor.status_${status}`,
+        targetType: "doctor",
+        targetId: currentDoctor._id,
+        outcome: "failure",
+      });
       throw new ConflictError("Doctor status changed before this action completed");
     }
     const doctor = await Doctor.findById(doctorId).populate("user", "name email");
+
+    await recordAdminAudit({
+      actorId: req.user._id,
+      action: `doctor.status_${status}`,
+      targetType: "doctor",
+      targetId: doctor._id,
+    });
 
     res.status(200).json({
       success: true,
@@ -321,12 +359,25 @@ export const deleteDoctor = asyncHandler(async (req, res) => {
     if (!doctor) throw new NotFoundError("Doctor not found");
 
     if (await Appointment.exists({ doctor: doctor._id })) {
+      await recordAdminAudit({
+        actorId: req.user._id,
+        action: "doctor.deleted",
+        targetType: "doctor",
+        targetId: doctor._id,
+        outcome: "failure",
+      });
       throw new ConflictError("Doctors with appointment history cannot be deleted; deactivate the doctor instead");
     }
 
     await Schedule.deleteMany({ doctor: doctor._id });
     await Doctor.deleteOne({ _id: doctor._id });
     await User.deleteOne({ _id: doctor.user, role: "doctor" });
+    await recordAdminAudit({
+      actorId: req.user._id,
+      action: "doctor.deleted",
+      targetType: "doctor",
+      targetId: doctor._id,
+    });
     res.status(200).json({
       success: true,
       message: "Doctor and unreferenced profile records deleted successfully",

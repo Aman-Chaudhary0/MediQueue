@@ -5,6 +5,7 @@ import Patient from "../models/patient.model.js";
 import Appointment from "../models/appointment.model.js";
 import Schedule from "../models/Schedule.model.js";
 import OtpRegistration from "../models/otp.model.js";
+import { recordAdminAudit } from "../utils/adminAudit.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import {
   ConflictError,
@@ -162,7 +163,7 @@ export const registerDoctor = asyncHandler(async (req, res) => {
     const otpHash = hashOtp(otp);
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
-    await OtpRegistration.findOneAndUpdate(
+    const invitation = await OtpRegistration.findOneAndUpdate(
       { email: normalizedEmail },
       {
         email: normalizedEmail,
@@ -225,6 +226,14 @@ export const registerDoctor = asyncHandler(async (req, res) => {
       registrationResponse.otp = otp;
     }
 
+    await recordAdminAudit({
+      actorId: req.user._id,
+      action: "doctor.invitation_created",
+      targetType: "doctor_invitation",
+      targetId: invitation._id,
+      outcome: notificationStatus === "failed" ? "partial" : "success",
+    });
+
     res.status(200).json(registrationResponse);
 });
 
@@ -256,11 +265,18 @@ export const verifyDoctorOtp = asyncHandler(async (req, res) => {
       role: "doctor",
     });
 
-    await Doctor.create({
+    const doctor = await Doctor.create({
       user: doctorUser._id,
       status: "inactive",
       isAvailable: false,
       verificationStatus: "pending",
+    });
+
+    await recordAdminAudit({
+      actorId: req.user._id,
+      action: "doctor.email_verified",
+      targetType: "doctor",
+      targetId: doctor._id,
     });
 
     res.status(201).json({
@@ -327,6 +343,13 @@ export const updateDoctorApprovalStatus = asyncHandler(async (req, res) => {
     };
 
     if (!Object.prototype.hasOwnProperty.call(actionMap, action)) {
+      await recordAdminAudit({
+        actorId: req.user._id,
+        action: "doctor.approval_action_rejected",
+        targetType: "doctor",
+        targetId: doctorId,
+        outcome: "failure",
+      });
       throw new ValidationError("Invalid action");
     }
     const updates = actionMap[action];
@@ -340,6 +363,13 @@ export const updateDoctorApprovalStatus = asyncHandler(async (req, res) => {
       (updates.requiredStatus && currentStatus !== updates.requiredStatus) ||
       (typeof updates.requiredAvailability === "boolean" &&
         currentDoctor.isAvailable !== updates.requiredAvailability)) {
+      await recordAdminAudit({
+        actorId: req.user._id,
+        action: `doctor.${action}`,
+        targetType: "doctor",
+        targetId: currentDoctor._id,
+        outcome: "failure",
+      });
       throw new ConflictError(`Cannot ${action} a ${currentVerificationStatus} ${currentStatus} doctor`);
     }
 
@@ -365,9 +395,23 @@ export const updateDoctorApprovalStatus = asyncHandler(async (req, res) => {
     );
 
     if (result.matchedCount !== 1) {
+      await recordAdminAudit({
+        actorId: req.user._id,
+        action: `doctor.${action}`,
+        targetType: "doctor",
+        targetId: currentDoctor._id,
+        outcome: "failure",
+      });
       throw new ConflictError("Doctor status changed before this action completed");
     }
     const doctor = await Doctor.findById(doctorId).populate("user", "name email role");
+
+    await recordAdminAudit({
+      actorId: req.user._id,
+      action: `doctor.${action}`,
+      targetType: "doctor",
+      targetId: doctor._id,
+    });
 
     res.status(200).json({
       success: true,
@@ -601,6 +645,12 @@ export const deleteUser = asyncHandler(async (req, res) => {
     }
 
     await User.deleteOne({ _id: user._id });
+    await recordAdminAudit({
+      actorId: req.user._id,
+      action: "user.deleted",
+      targetType: "user",
+      targetId: user._id,
+    });
     res.status(200).json({
       success: true,
       message: "User and unreferenced profile records deleted successfully",

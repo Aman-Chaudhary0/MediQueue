@@ -13,14 +13,13 @@ const PatientNav = () => {
 
   const [fullName, setFullName] = useState('')
   const [profilePic, setProfilePic] = useState('https://via.placeholder.com/100')
+  const isLoading = authLoading || (isAuthenticated && loading)
+  const displayError = !authLoading && !isAuthenticated
+    ? 'Please login again to load patient data.'
+    : error
 
   useEffect(() => {
-    if (authLoading) return
-    if (!isAuthenticated) {
-      setLoading(false)
-      setError('Please login again to load patient data.')
-      return
-    }
+    if (authLoading || !isAuthenticated) return
 
     const fetchMyPatient = async () => {
       try {
@@ -58,10 +57,10 @@ const PatientNav = () => {
           <Bell size={12} /> Patient dashboard
         </div>
         <h1 className='text-2xl font-bold tracking-tight text-gray-900 sm:text-3xl lg:text-4xl'>
-          {loading ? 'Welcome back...' : `Welcome back, ${fullName || 'Patient'}!`}
+          {isLoading ? 'Welcome back...' : `Welcome back, ${fullName || 'Patient'}!`}
         </h1>
         <p className='mt-1 text-sm text-gray-600'>Here's what's happening with your health appointments.</p>
-        {error ? <p className='text-xs text-red-600 mt-1'>{error}</p> : null}
+        {displayError ? <p className='text-xs text-red-600 mt-1'>{displayError}</p> : null}
       </div>
 
       <div className='flex items-center justify-between gap-3 sm:justify-start'>

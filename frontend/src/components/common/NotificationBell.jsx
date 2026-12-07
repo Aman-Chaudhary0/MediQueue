@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Bell, CheckCheck, ArrowRight, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { useNotification } from '../../context/NotificationContext'
+import { useNotification } from '../../context/useNotification'
 
 const TYPE_DOT = {
   success: 'bg-green-500',
