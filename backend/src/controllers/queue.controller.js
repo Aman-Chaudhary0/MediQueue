@@ -2,6 +2,7 @@ import Appointment from "../models/appointment.model.js";
 import Patient from "../models/patient.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { NotFoundError } from "../utils/errors.js";
+import { publishQueueUpdate } from "../websocket/queueSocket.js";
 
 const SLOT_DURATION_IN_MINUTES = 30;
 
@@ -56,32 +57,16 @@ const getAppointmentEndDateTime = (appointmentDateValue, endTime) => {
 
 
 
-// Similar to above but for start time
-const getAppointmentStartDateTime = (appointmentDateValue, startTime) => {
-  const appointmentDate = new Date(appointmentDateValue);
-  if (Number.isNaN(appointmentDate.getTime())) return null;
-
-  const parsedTime = parseTimeTo24Hour(startTime);
-  if (!parsedTime) return null;
-
-  const startDateTime = new Date(appointmentDate);
-  startDateTime.setHours(parsedTime.hours, parsedTime.minutes, 0, 0);
-  return startDateTime;
-};
-
-
-
-
 // Cancel appointments that have passed their end time but are still marked as pending/confirmed
 const cancelExpiredAppointments = async () => {
   const activeAppointments = await Appointment.find({
     status: {
       $in: ["pending", "confirmed"],
     },
-  }).select("_id appointmentDate endTime");
+  }).select("_id appointmentDate endTime doctor patient");
 
   const now = new Date();
-  const expiredAppointmentIds = activeAppointments
+  const expiredAppointments = activeAppointments
     .filter((appointment) => {
       const endDateTime = getAppointmentEndDateTime(
         appointment.appointmentDate,
@@ -89,25 +74,21 @@ const cancelExpiredAppointments = async () => {
       );
 
       return endDateTime && endDateTime < now;
-    })
-    .map((appointment) => appointment._id);
+    });
 
-  if (expiredAppointmentIds.length === 0) {
+  if (expiredAppointments.length === 0) {
     return;
   }
 
-  await Appointment.updateMany(
-    {
-      _id: {
-        $in: expiredAppointmentIds,
-      },
-    },
-    {
-      $set: {
-        status: "cancelled",
-      },
+  for (const appointment of expiredAppointments) {
+    const result = await Appointment.updateOne(
+      { _id: appointment._id, status: { $in: ["pending", "confirmed"] } },
+      { $set: { status: "cancelled", slotReserved: false } }
+    );
+    if (result.matchedCount === 1) {
+      publishQueueUpdate({ doctorId: appointment.doctor, patientId: appointment.patient });
     }
-  );
+  }
 };
 
 
@@ -181,19 +162,15 @@ export const getLiveQueueStatusForPatient = asyncHandler(async (req, res) => {
       appointmentDate: { $gte: startOfDay, $lte: endOfDay },
       status: { $in: ["pending", "confirmed"] },
     })
-      .populate({ path: "patient", populate: { path: "user", select: "name" } })
       .select("appointmentDate startTime endTime tokenNumber status patient");
 
     const queueSorted = doctorQueueAppointments
       .map((a) => {
         const endDateTime = getAppointmentEndDateTime(a.appointmentDate, a.endTime);
-        const startDateTime = getAppointmentStartDateTime(a.appointmentDate, a.startTime);
         return {
           ...a.toObject(),
           endDateTime,
-          startDateTime,
           tokenIndex: getTokenNumberIndex(a.tokenNumber),
-          patientName: a.patient?.user?.name || "Patient",
         };
       })
       .filter((a) => a.endDateTime && a.endDateTime >= now)
@@ -214,23 +191,10 @@ export const getLiveQueueStatusForPatient = asyncHandler(async (req, res) => {
     const yourPosition = positionInQueue === -1 ? null : positionInQueue + 1;
     const aheadCount = positionInQueue === -1 ? null : positionInQueue;
 
-    // Determine currently serving:
-    // - If any appointment is confirmed and now is within [start, end], serve that.
-    // - Else, serve the first pending/confirmed appointment in queueSorted.
-    const currentlyServing = (() => {
-      const inProgress = queueSorted.find((a) => {
-        const startOk = a.startDateTime && a.startDateTime <= now;
-        const endOk = a.endDateTime && a.endDateTime >= now;
-        return a.status === "confirmed" && startOk && endOk;
-      });
-      if (inProgress) return inProgress;
-      return queueSorted[0] || null;
-    })();
+    const currentlyServing = queueSorted.find((appointment) => appointment.status === "confirmed") || null;
 
     const servingTokenNumber = currentlyServing?.tokenNumber || null;
     const servingTokenIndex = currentlyServing ? getTokenNumberIndex(currentlyServing.tokenNumber) : 0;
-    const servingPatientName = currentlyServing?.patientName || null;
-
     const { minMinutes, maxMinutes } = computeEstimatedWaiting(
       aheadCount == null ? 0 : aheadCount,
       servingTokenIndex
@@ -248,7 +212,6 @@ export const getLiveQueueStatusForPatient = asyncHandler(async (req, res) => {
       currentlyServing: servingTokenNumber
         ? {
             tokenNumber: servingTokenNumber,
-            patientName: servingPatientName,
             status: currentlyServing.status,
           }
         : null,
@@ -259,7 +222,6 @@ export const getLiveQueueStatusForPatient = asyncHandler(async (req, res) => {
       },
       queue: queueSorted.slice(0, 20).map((a) => ({
         tokenNumber: a.tokenNumber,
-        patientName: a.patientName,
         status: a.status === "confirmed" ? "In Progress" : "Waiting",
       })),
     });

@@ -7,14 +7,18 @@ export function isValidEmail(email) {
   return re.test(email.trim());
 }
 
+export function shouldExposeDevelopmentOtp(env = process.env) {
+  return env.NODE_ENV === "development" && env.EXPOSE_DEVELOPMENT_OTP === "true";
+}
+
 export function generateNumericOtp({ digits = 6 } = {}) {
   const d = Number(digits);
-  if (!Number.isFinite(d) || d < 4 || d > 8) {
+  if (!Number.isInteger(d) || d < 4 || d > 8) {
     throw new Error("digits must be between 4 and 8");
   }
 
   const max = 10 ** d;
-  const otp = Math.floor(Math.random() * max).toString().padStart(d, "0");
+  const otp = crypto.randomInt(0, max).toString().padStart(d, "0");
   return otp;
 }
 
@@ -23,46 +27,30 @@ export function hashOtp(otp) {
     throw new Error("otp must be a non-empty string");
   }
 
-  // Use sha256 hash; store only hash in DB
-  return crypto.createHash("sha256").update(otp).digest("hex");
+  const secret = process.env.OTP_HASH_SECRET || process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error("OTP hashing secret is not configured");
+  }
+
+  return crypto.createHmac("sha256", secret).update(otp).digest("hex");
 }
 
 export function compareOtp({ otp, otpHash }) {
   try {
-    // Validate inputs
     if (typeof otp !== "string" || otp.length === 0) {
-      console.error("❌ Invalid OTP input: not a non-empty string");
       return false;
     }
-    
-    if (typeof otpHash !== "string" || otpHash.length === 0) {
-      console.error("❌ Invalid OTP hash in database");
+    if (typeof otpHash !== "string" || !/^[a-f\d]{64}$/i.test(otpHash)) {
       return false;
     }
 
-    // Trim whitespace from OTP input to handle frontend typos/spacing
     const trimmedOtp = otp.trim();
     const candidateHash = hashOtp(trimmedOtp);
-    
-    // Log for debugging
-    console.log(`\n🔍 OTP Comparison Debug:`);
-    console.log(`   User input OTP: "${otp}" (trimmed: "${trimmedOtp}", length: ${trimmedOtp.length})`);
-    console.log(`   Candidate hash: ${candidateHash.substring(0, 16)}...`);
-    console.log(`   Database hash:  ${otpHash.substring(0, 16)}...`);
-    console.log(`   Hash lengths: candidate=${candidateHash.length}, database=${otpHash.length}`);
-    
-    // Ensure both hashes are the same length before comparison
-    if (candidateHash.length !== otpHash.length) {
-      console.error(`❌ Hash length mismatch: ${candidateHash.length} vs ${otpHash.length}`);
-      return false;
-    }
-    
-    // constant-time compare
-    const isMatch = crypto.timingSafeEqual(Buffer.from(candidateHash), Buffer.from(otpHash));
-    console.log(`   Match result: ${isMatch ? '✓ MATCH' : '✗ NO MATCH'}`);
-    return isMatch;
-  } catch (error) {
-    console.error("❌ Error comparing OTP:", error.message);
+    return crypto.timingSafeEqual(
+      Buffer.from(candidateHash, "hex"),
+      Buffer.from(otpHash, "hex")
+    );
+  } catch {
     return false;
   }
 }

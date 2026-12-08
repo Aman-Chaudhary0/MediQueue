@@ -1,29 +1,29 @@
 import React from 'react'
-import Home from './pages/public/Home'
-import Login from './pages/auth/Login'
-import Register from './pages/auth/Register'
-import ForgotPassword from './pages/auth/ForgotPassword'
-import ResetPassword from './pages/auth/ResetPassword'
-import ForgotPasswordOtp from './pages/auth/ForgotPasswordOtp'
-
-import ChangePassword from './pages/auth/ChangePassword'
-import DoctorEmailVerification from './pages/auth/DoctorEmailVerification'
-import BookAppointment from './pages/patient/BookAppointment'
-import Dashboard from './pages/patient/Dashboard'
-import LiveQueue from './pages/patient/LiveQueue'
-import AppointmentHistory from './pages/patient/AppointmentHistory'
-import DoctorDashboard from './pages/doctor/DoctorDashboard'
-import QueueManagement from './pages/doctor/QueueManagement'
-import AdminDashboard from './pages/admin/AdminDashboard'
-import ManageDoctors from './pages/admin/ManageDoctors'
-import ContactUs from './pages/public/ContactUs'
-import DoctorProfile from './pages/doctor/DoctorProfile'
-import PatientProfile from './pages/patient/PatientProfile'
-import AppointmentDetails from './pages/patient/AppointmentDetails'
-import Analytics from './pages/admin/Analytics'
-import NotFound from './pages/public/NotFound'
 import { Route, Routes } from 'react-router-dom'
 import ProtectedRoute from './components/ProtectedRoute'
+
+const Home = React.lazy(() => import('./pages/public/Home'))
+const Login = React.lazy(() => import('./pages/auth/Login'))
+const Register = React.lazy(() => import('./pages/auth/Register'))
+const ForgotPassword = React.lazy(() => import('./pages/auth/ForgotPassword'))
+const ResetPassword = React.lazy(() => import('./pages/auth/ResetPassword'))
+const ForgotPasswordOtp = React.lazy(() => import('./pages/auth/ForgotPasswordOtp'))
+const ChangePassword = React.lazy(() => import('./pages/auth/ChangePassword'))
+const DoctorEmailVerification = React.lazy(() => import('./pages/auth/DoctorEmailVerification'))
+const BookAppointment = React.lazy(() => import('./pages/patient/BookAppointment'))
+const Dashboard = React.lazy(() => import('./pages/patient/Dashboard'))
+const LiveQueue = React.lazy(() => import('./pages/patient/LiveQueue'))
+const AppointmentHistory = React.lazy(() => import('./pages/patient/AppointmentHistory'))
+const DoctorDashboard = React.lazy(() => import('./pages/doctor/DoctorDashboard'))
+const QueueManagement = React.lazy(() => import('./pages/doctor/QueueManagement'))
+const AdminDashboard = React.lazy(() => import('./pages/admin/AdminDashboard'))
+const ManageDoctors = React.lazy(() => import('./pages/admin/ManageDoctors'))
+const ContactUs = React.lazy(() => import('./pages/public/ContactUs'))
+const DoctorProfile = React.lazy(() => import('./pages/doctor/DoctorProfile'))
+const PatientProfile = React.lazy(() => import('./pages/patient/PatientProfile'))
+const AppointmentDetails = React.lazy(() => import('./pages/patient/AppointmentDetails'))
+const Analytics = React.lazy(() => import('./pages/admin/Analytics'))
+const NotFound = React.lazy(() => import('./pages/public/NotFound'))
 
 const App = () => {
 
@@ -31,6 +31,7 @@ const App = () => {
 
   return (
     <div>
+      <React.Suspense fallback={<div role="status">Loading page...</div>}>
       <Routes>
 
         {/* Public Routes  */}
@@ -77,6 +78,7 @@ const App = () => {
         <Route path='*' element={<NotFound />} />
 
       </Routes>
+      </React.Suspense>
 
     </div>
   )

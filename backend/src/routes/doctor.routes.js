@@ -20,7 +20,9 @@ import { authorizeRoles } from "../middlewares/role.middleware.js";
 import { authenticatedApiRateLimiter } from "../middlewares/authRateLimit.middleware.js";
 import {
   sanitizeRequest,
+  validateDoctorIdParam,
   validateDoctorProfileInput,
+  validateDoctorStatusInput,
 } from "../middlewares/validationMiddleware.js";
 
 const router = express.Router();
@@ -89,6 +91,7 @@ router.patch(
   protect,
   authenticatedApiRateLimiter,
   authorizeRoles("admin"),
+  validateDoctorStatusInput,
   updateDoctorStatus
 );
 
@@ -98,6 +101,7 @@ router.delete(
   protect,
   authenticatedApiRateLimiter,
   authorizeRoles("admin"),
+  validateDoctorIdParam,
   deleteDoctor
 );
 

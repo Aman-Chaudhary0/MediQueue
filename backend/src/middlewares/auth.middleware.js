@@ -25,18 +25,22 @@ export const protect = asyncHandler(async (req, res, next) => {
   }
 
   // verify access token
-  const decoded = jwt.verify(
-    token,
-    process.env.JWT_SECRET
-  );
+  const decoded = jwt.verify(token, process.env.JWT_SECRET);
+  if (!decoded?.id || decoded.type === "refresh") {
+    throw new UnauthorizedError("Not authorized");
+  }
 
   // attach user
   req.user = await User.findById(decoded.id).select(
-    "-password"
+    "_id name email role phone hospital profilePic tokenVersion"
   );
 
   if (!req.user) {
     throw new NotFoundError("User associated with this token was not found");
+  }
+
+  if ((decoded.tokenVersion ?? 0) !== (req.user.tokenVersion ?? 0)) {
+    throw new UnauthorizedError("Session is no longer valid. Please log in again.");
   }
 
   next();

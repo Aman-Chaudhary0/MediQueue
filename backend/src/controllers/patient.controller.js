@@ -1,9 +1,9 @@
 // Patient profile update + create/get
 import Patient from "../models/patient.model.js";
 import User from "../models/user.model.js";
-import imagekit from "../config/imagekit.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { InternalServerError, NotFoundError } from "../utils/errors.js";
+import { ForbiddenError, NotFoundError } from "../utils/errors.js";
+import { uploadImageToImageKit } from "../utils/uploadImage.js";
 
 
 // GET LOGGED IN PATIENT PROFILE
@@ -79,13 +79,20 @@ export const getPatients = asyncHandler(async (req, res) => {
 
 // GET SINGLE PATIENT
 export const getPatient = asyncHandler(async (req, res) => {
-    const patient = await Patient.findById(
-      req.params.id
-    ).populate("user", "name email");
+    const patient = await Patient.findById(req.params.id);
 
     if (!patient) {
       throw new NotFoundError("Patient not found");
     }
+
+    if (
+      req.user.role !== "admin" &&
+      String(patient.user) !== String(req.user._id)
+    ) {
+      throw new ForbiddenError("You can only view your own patient profile");
+    }
+
+    await patient.populate("user", "name email");
 
     res.status(200).json({
       success: true,
@@ -107,30 +114,33 @@ export const updatePatient = asyncHandler(async (req, res) => {
 
     // Build patient updates from request body (frontend sends: age, fullname, gender, mobileno, and profile fields)
     const patientUpdates = {};
-    if (typeof req.body.age !== "undefined") patientUpdates.age = req.body.age;
+    if (typeof req.body.age !== "undefined" && req.body.age !== "") {
+      patientUpdates.age = Number(req.body.age);
+    }
     if (typeof req.body.gender !== "undefined") patientUpdates.gender = req.body.gender;
     if (typeof req.body.mobileno !== "undefined") patientUpdates.mobileNo = req.body.mobileno;
+    else if (typeof req.body.mobileNo !== "undefined") patientUpdates.mobileNo = req.body.mobileNo;
     if (typeof req.body.medicalHistory !== "undefined") patientUpdates.medicalHistory = req.body.medicalHistory;
     if (typeof req.body.allergies !== "undefined") patientUpdates.allergies = req.body.allergies;
     if (typeof req.body.currentMedications !== "undefined") patientUpdates.currentMedications = req.body.currentMedications;
-    if (typeof req.body.emergencyContact !== "undefined") patientUpdates.emergencyContact = req.body.emergencyContact;
-    if (typeof req.body.insuranceDetails !== "undefined") patientUpdates.insuranceDetails = req.body.insuranceDetails;
+    if (req.body.emergencyContact) {
+      for (const field of ["name", "relationship", "phone"]) {
+        if (typeof req.body.emergencyContact[field] !== "undefined") {
+          patientUpdates[`emergencyContact.${field}`] = req.body.emergencyContact[field];
+        }
+      }
+    }
+    if (req.body.insuranceDetails) {
+      for (const field of ["provider", "policyNumber", "groupNumber"]) {
+        if (typeof req.body.insuranceDetails[field] !== "undefined") {
+          patientUpdates[`insuranceDetails.${field}`] = req.body.insuranceDetails[field];
+        }
+      }
+    }
 
     // Update profile pic if a file is provided
     if (req.file) {
-      if (!imagekit || typeof imagekit.upload !== "function") {
-        throw new InternalServerError(
-          "ImageKit is not configured. Please set IMAGEKIT_PUBLIC_KEY, IMAGEKIT_PRIVATE_KEY, IMAGEKIT_URL_ENDPOINT in backend/.env"
-        );
-      }
-
-      const response = await imagekit.upload({
-        file: req.file.buffer,
-        fileName: req.file.originalname,
-        folder: "/mediqueue",
-      });
-
-      patientUpdates.profilepic = response.url;
+      patientUpdates.profilepic = await uploadImageToImageKit(req.file);
     }
 
     // Update related user (fullname -> user.name)
@@ -139,11 +149,11 @@ export const updatePatient = asyncHandler(async (req, res) => {
 
     // Apply updates
     if (Object.keys(patientUpdates).length > 0) {
-      await Patient.updateOne({ _id: patient._id }, { $set: patientUpdates });
+      await Patient.updateOne({ _id: patient._id }, { $set: patientUpdates }, { runValidators: true });
     }
 
     if (Object.keys(userUpdates).length > 0) {
-      await User.updateOne({ _id: patient.user }, { $set: userUpdates });
+      await User.updateOne({ _id: patient.user }, { $set: userUpdates }, { runValidators: true });
     }
 
     const updatedPatient = await Patient.findById(patient._id).populate("user", "name email");
@@ -161,13 +171,20 @@ export const updatePatient = asyncHandler(async (req, res) => {
 
 // DELETE PATIENT
 export const deletePatient = asyncHandler(async (req, res) => {
-    const patient = await Patient.findByIdAndDelete(
-      req.params.id
-    );
+    const patient = await Patient.findById(req.params.id);
 
     if (!patient) {
       throw new NotFoundError("Patient not found");
     }
+
+    if (
+      req.user.role !== "admin" &&
+      String(patient.user) !== String(req.user._id)
+    ) {
+      throw new ForbiddenError("You can only delete your own patient profile");
+    }
+
+    await patient.deleteOne();
 
     res.status(200).json({
       success: true,

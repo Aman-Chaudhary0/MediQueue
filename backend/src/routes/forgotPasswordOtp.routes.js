@@ -1,5 +1,8 @@
 import express from "express";
-import { passwordResetRateLimiter } from "../middlewares/authRateLimit.middleware.js";
+import {
+  otpVerificationRateLimiter,
+  passwordResetRateLimiter,
+} from "../middlewares/authRateLimit.middleware.js";
 import { validateForgotPasswordOtpInput, validateVerifyForgotPasswordOtpInput } from "../validators/forgotPasswordOtp.validators.js";
 import {
   sendForgotPasswordOtp,
@@ -18,6 +21,7 @@ router.post(
 router.post(
   "/forgot-password-otp/verify",
   passwordResetRateLimiter,
+  otpVerificationRateLimiter,
   validateVerifyForgotPasswordOtpInput,
   verifyForgotPasswordOtp
 );

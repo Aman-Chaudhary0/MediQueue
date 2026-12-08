@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { Activity, ArrowLeft, RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import LiveQueueCard from "../../components/patientComponents/LiveQueueCard";
 import QueueStatusCard from "../../components/patientComponents/QueueStatusCard";
@@ -12,54 +12,71 @@ import { createLiveQueueSocket } from "../../socket/liveQueueSocket";
 const REFRESH_MS = 5000;
 
 const getStatusStyle = (status) => {
-  if (status === "In Progress") return "bg-blue-100 text-blue-700";
-  if (status === "Completed") return "bg-green-100 text-green-700";
-  return "bg-yellow-100 text-yellow-700";
+  if (status === "In Progress") return "border-blue-200 bg-blue-50 text-blue-700";
+  if (status === "Completed") return "border-emerald-200 bg-emerald-50 text-emerald-700";
+  return "border-amber-200 bg-amber-50 text-amber-700";
 };
 
 const LiveQueue = () => {
   const navigate = useNavigate();
   const [queue, setQueue] = useState([]);
+  const [queueStatus, setQueueStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const fetchStatus = async () => {
-    try {
-      setError("");
-      setLoading(true);
-      const data = await authService.getLiveQueueStatus();
-      const nextQueue = Array.isArray(data?.queue) ? data.queue : [];
-      setQueue(nextQueue);
-    } catch (err) {
-      setError(err?.response?.data?.message || "Failed to load live queue");
-      setQueue([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchStatus();
+    let active = true;
+    let requestInFlight = false;
+    let refreshPending = false;
+    let timer = null;
+    const fetchStatus = async () => {
+      if (!active) return;
+      if (requestInFlight) {
+        refreshPending = true;
+        return;
+      }
 
-    const id = window.setInterval(() => {
-      // keep REST fallback to ensure functionality never decreases
-      fetchStatus();
-    }, REFRESH_MS);
+      requestInFlight = true;
+      try {
+        const data = await authService.getLiveQueueStatus();
+        if (active) {
+          setQueueStatus(data);
+          setQueue(Array.isArray(data?.queue) ? data.queue : []);
+          setError("");
+        }
+      } catch (err) {
+        if (active) setError(err?.response?.data?.message || "Failed to load live queue");
+      } finally {
+        requestInFlight = false;
+        if (active) {
+          setLoading(false);
+          if (refreshPending) {
+            refreshPending = false;
+            void fetchStatus();
+          } else {
+            timer = window.setTimeout(fetchStatus, REFRESH_MS);
+          }
+        }
+      }
+    };
 
-    // WS tick is optional; if it fails, polling keeps it working.
+    void fetchStatus();
     let socket = null;
     try {
       socket = createLiveQueueSocket({
-        token: "",
-        onTick: () => fetchStatus(),
+        onTick: () => {
+          if (timer) window.clearTimeout(timer);
+          void fetchStatus();
+        },
         onError: () => {},
       });
-    } catch {
-      // ignore
+    } catch (error) {
+      console.error("Live queue socket unavailable", error?.name || "UnknownError");
     }
 
     return () => {
-      window.clearInterval(id);
+      active = false;
+      if (timer) window.clearTimeout(timer);
       socket?.close?.();
     };
   }, []);
@@ -70,90 +87,99 @@ const LiveQueue = () => {
   }, [queue]);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6">
-      {/* Back Button */}
-      <div className="mb-4 flex items-center gap-2">
-        <button
-          onClick={() => navigate('/patient/dashboard')}
-          className="flex items-center gap-2 text-blue-600 hover:text-blue-700 transition-colors"
-        >
-          <ArrowLeft size={20} />
-          <span className="text-sm font-medium">Back to Dashboard</span>
-        </button>
-      </div>
-
-
-
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div className="flex flex-col">
-          <h1 className="text-2xl sm:text-3xl font-semibold text-gray-800">
-            Live Queue
-          </h1>
-          <p className="text-sm sm:text-base text-gray-500">
-            See your position in the queue and stay updated instantly
-          </p>
-        </div>
-
-        {/* Keep layout consistent; doctor selection is not used for live queue */}
-        <div className="w-full lg:max-w-sm opacity-90">
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Queue
-          </label>
-          <div className="w-full border border-gray-300 rounded-lg p-2 bg-white text-gray-700">
-            Auto-updating
+    <div className="min-h-screen px-3 py-5 sm:px-6 sm:py-8 lg:px-8">
+      <main className="mx-auto max-w-7xl">
+        <header className="mb-6 sm:mb-8">
+          <button
+            type="button"
+            onClick={() => navigate("/patient/dashboard")}
+            className="mb-5 inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-white/70 px-4 py-2 text-sm font-semibold text-indigo-700 shadow-sm transition hover:-translate-x-0.5 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+          >
+            <ArrowLeft size={17} /> Back to dashboard
+          </button>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50 px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-emerald-700">
+                <Activity size={14} /> Patient queue
+              </span>
+              <h1 className="text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">Live queue</h1>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600 sm:text-base">
+                Track your place in line and see updates as the queue moves.
+              </p>
+            </div>
+            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200 bg-white/80 px-3.5 py-2 text-xs font-semibold text-emerald-700 shadow-sm">
+              <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+              Updates every 5 seconds
+            </span>
           </div>
-        </div>
-      </div>
+        </header>
 
-      <section className="grid grid-cols-1 lg:grid-cols-3 gap-6 my-8">
-        <LiveQueueCard />
+        <section className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start sm:mb-8">
+        <LiveQueueCard queueStatus={queueStatus} loading={loading} error={error} />
 
-        <div className="lg:col-span-2 bg-white rounded-2xl shadow-md p-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center mb-4">
-            <h2 className="text-xl font-semibold text-gray-800">Queue Status</h2>
-            <button className="w-fit bg-green-100 rounded px-4 py-1 text-green-600 font-bold text-sm">
-              <span className="text-lg">•</span> Live
-            </button>
-          </div>
-
-          <div className="hidden sm:grid grid-cols-3 font-medium text-gray-600 border-b pb-2">
-            <div className="text-sm font-bold">Token No.</div>
-            <div className="text-sm font-bold">Patient Name</div>
-            <div className="text-sm font-bold">Status</div>
+        <section className="glass-card overflow-hidden rounded-3xl lg:col-span-2">
+          <div className="flex flex-col gap-3 border-b border-indigo-100/70 bg-white/50 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+            <div>
+              <h2 className="text-lg font-bold tracking-tight text-gray-900 sm:text-xl">Queue status</h2>
+              <p className="mt-1 text-sm text-gray-500">Patients currently in the active queue</p>
+            </div>
+            <span className="inline-flex w-fit items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60"></span>
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
+              </span>
+              Live
+            </span>
           </div>
 
-          {error ? (
-            <div className="py-6 text-center text-sm text-red-600 bg-red-50 border border-red-200 rounded">
-              {error}
+          <div className="p-4 sm:p-6">
+            <div className="mb-2 hidden grid-cols-3 rounded-xl bg-slate-50 px-4 py-3 sm:grid">
+              <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Token</div>
+              <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Patient</div>
+              <div className="text-xs font-semibold uppercase tracking-wide text-gray-500">Status</div>
             </div>
-          ) : loading ? (
-            <div className="py-6 text-center text-sm text-gray-600 bg-gray-50 border border-gray-200 rounded">
-              Loading live queue...
-            </div>
-          ) : rows.length === 0 ? (
-            <div className="py-6 text-center text-sm text-gray-600 bg-gray-50 border border-gray-200 rounded">
-              No queue data found yet.
-            </div>
-          ) : (
-            rows.map((item, index) => (
-              <QueueStatusCard
-                key={item.tokenNumber || `${item.patientName}-${index}`}
-                item={{
-                  token: item.tokenNumber || "--",
-                  name: item.patientName || "--",
-                  status: item.status || "Waiting",
-                }}
-                index={index}
-                getStatusStyle={getStatusStyle}
-              />
-            ))
-          )}
-        </div>
-      </section>
 
-      <QueueSummary />
-      {/* <LiveQueueNotification /> */}
-      <ImportantInstructions />
+            {error ? (
+              <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-5 text-sm text-rose-800">
+                {error}
+              </div>
+            ) : loading ? (
+              <div role="status" className="flex items-center justify-center gap-3 rounded-2xl border border-slate-100 bg-white/70 px-4 py-10 text-sm text-gray-600">
+                <RefreshCw size={17} className="animate-spin text-indigo-600" />
+                Loading live queue...
+              </div>
+            ) : rows.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-200 bg-white/60 px-4 py-10 text-center">
+                <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
+                  <Activity size={20} />
+                </div>
+                <h3 className="font-semibold text-gray-900">No queue data yet</h3>
+                <p className="mt-1 text-sm text-gray-500">Queue updates will appear here when available.</p>
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100 rounded-2xl border border-slate-100 bg-white/70 px-4 sm:px-5">
+                {rows.map((item, index) => (
+                  <QueueStatusCard
+                    key={item.tokenNumber || `${item.patientName}-${index}`}
+                    item={{
+                      token: item.tokenNumber || "--",
+                      name: "Patient",
+                      status: item.status || "Waiting",
+                    }}
+                    index={index}
+                    getStatusStyle={getStatusStyle}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+        </section>
+
+        <QueueSummary queueStatus={queueStatus} loading={loading} error={error} />
+        {/* <LiveQueueNotification /> */}
+        <ImportantInstructions />
+      </main>
     </div>
   );
 };

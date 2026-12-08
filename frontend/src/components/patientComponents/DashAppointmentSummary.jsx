@@ -12,41 +12,54 @@ const DashAppointmentSummary = ({ stats, loading, error }) => {
 // ==========================================================================================================================================================================
 
   return (
-     <div className='mb-6 sm:mb-8 border-t border-gray-300 p-4 sm:p-8 shadow-2xl rounded'>
-                <h2 className='text-lg sm:text-2xl font-semibold mb-4'>Appointment Summary</h2>
-                {error ? <p className='mb-4 text-sm text-red-600'>{error}</p> : null}
-                <div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4'>
-                    <div className='flex flex-col items-center space-y-2 p-3 sm:p-4 bg-violet-100 rounded-lg shadow-md hover:bg-violet-200 cursor-pointer transition duration-300'>
-                        <CalendarDays className='w-6 sm:w-8 h-6 sm:h-8 text-violet-600' />
-                        <p className='text-xs sm:text-sm text-gray-600 font-semibold text-center'>Total Appointments</p>
-                        <p className='text-lg sm:text-2xl font-bold'>{loading ? '...' : summaryStats.total}</p>
-                        <p className='text-xs text-gray-600 font-semibold'>This Year</p>
-                    </div>
+    <section className='glass-card mb-6 rounded-3xl p-4 sm:mb-8 sm:p-6 lg:p-8'>
+      <div className="mb-5">
+        <h2 className='text-lg font-bold tracking-tight text-gray-900 sm:text-xl'>Appointment summary</h2>
+        <p className="mt-1 text-sm text-gray-500">A snapshot of your appointment activity.</p>
+      </div>
+      {error ? <p role="alert" className='mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700'>{error}</p> : null}
+      <div className='grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 sm:gap-4'>
+        <div className='flex items-center gap-4 rounded-2xl border border-violet-100 bg-white/70 p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md'>
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+            <CalendarDays size={23} />
+          </div>
+          <div>
+            <p className='text-xs font-semibold text-gray-500'>Total appointments</p>
+            <p className='mt-1 text-2xl font-bold tracking-tight text-gray-900'>{loading ? '—' : summaryStats.total}</p>
+          </div>
+        </div>
 
-                    <div className='flex flex-col items-center space-y-2 p-3 sm:p-4 bg-yellow-100 rounded-lg shadow-md hover:bg-yellow-200 cursor-pointer transition duration-300'>
-                        <Clock className='w-6 sm:w-8 h-6 sm:h-8 text-yellow-600' />
-                        <p className='text-xs sm:text-sm text-gray-600 font-semibold text-center'>Upcoming Appointments</p>
-                        <p className='text-lg sm:text-2xl font-bold'>{loading ? '...' : summaryStats.upcoming}</p>
-                        <p className='text-xs text-gray-600 font-semibold'>Appointments</p>
-                    </div>
+        <div className='flex items-center gap-4 rounded-2xl border border-amber-100 bg-white/70 p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md'>
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+            <Clock size={23} />
+          </div>
+          <div>
+            <p className='text-xs font-semibold text-gray-500'>Upcoming appointments</p>
+            <p className='mt-1 text-2xl font-bold tracking-tight text-gray-900'>{loading ? '—' : summaryStats.upcoming}</p>
+          </div>
+        </div>
 
-                    <div className='flex flex-col items-center space-y-2 p-3 sm:p-4 bg-green-100 rounded-lg shadow-md hover:bg-green-200 cursor-pointer transition duration-300'>
-                        <CircleCheck className='w-6 sm:w-8 h-6 sm:h-8 text-green-600' />
-                        <p className='text-xs sm:text-sm text-gray-600 font-semibold text-center'>Completed Appointments</p>
-                        <p className='text-lg sm:text-2xl font-bold'>{loading ? '...' : summaryStats.completed}</p>
-                        <p className='text-xs text-gray-600 font-semibold'>Appointments</p>
+        <div className='flex items-center gap-4 rounded-2xl border border-emerald-100 bg-white/70 p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md'>
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+            <CircleCheck size={23} />
+          </div>
+          <div>
+            <p className='text-xs font-semibold text-gray-500'>Completed visits</p>
+            <p className='mt-1 text-2xl font-bold tracking-tight text-gray-900'>{loading ? '—' : summaryStats.completed}</p>
+          </div>
+        </div>
 
-                    </div>
-
-                    <div className='flex flex-col items-center space-y-2 p-3 sm:p-4 bg-red-100 rounded-lg shadow-md hover:bg-red-200 cursor-pointer transition duration-300'>
-                        <CircleX className='w-6 sm:w-8 h-6 sm:h-8 text-red-600' />
-                        <p className='text-xs sm:text-sm text-gray-600 font-semibold text-center'>Cancelled Appointments</p>
-                        <p className='text-lg sm:text-2xl font-bold'>{loading ? '...' : summaryStats.cancelled}</p>
-                        <p className='text-xs text-gray-600 font-semibold'>Appointments</p>
-
-                    </div>
-                </div>
-            </div>
+        <div className='flex items-center gap-4 rounded-2xl border border-rose-100 bg-white/70 p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md'>
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+            <CircleX size={23} />
+          </div>
+          <div>
+            <p className='text-xs font-semibold text-gray-500'>Cancelled appointments</p>
+            <p className='mt-1 text-2xl font-bold tracking-tight text-gray-900'>{loading ? '—' : summaryStats.cancelled}</p>
+          </div>
+        </div>
+      </div>
+    </section>
   )
 }
 

@@ -27,6 +27,8 @@ import {
 import {
   authenticatedApiRateLimiter,
   loginRateLimiter,
+  otpRequestRateLimiter,
+  otpVerificationRateLimiter,
   passwordResetRateLimiter,
 } from "../middlewares/authRateLimit.middleware.js";
 
@@ -34,8 +36,8 @@ const router = express.Router();
 
 
 // PUBLIC ROUTES
-router.post("/register", validateRegisterInput, register);
-router.post("/verify-otp", validateVerifyOtpInput, verifyOtp);
+router.post("/register", otpRequestRateLimiter, validateRegisterInput, register);
+router.post("/verify-otp", otpVerificationRateLimiter, validateVerifyOtpInput, verifyOtp);
 router.post("/login", loginRateLimiter, validateLoginInput, login);
 router.post("/logout", logoutUser);
 router.post("/refresh-token", refreshTokenController);
@@ -46,7 +48,7 @@ router.post("/change-password", protect, authenticatedApiRateLimiter, validateCh
 
 // TEST EMAIL ENDPOINT (development only)
 router.post("/test-email", async (req, res) => {
-  if (process.env.NODE_ENV === "production") {
+  if (process.env.NODE_ENV !== "development") {
     return res.status(403).json({ error: "Not available in production" });
   }
 
@@ -56,7 +58,6 @@ router.post("/test-email", async (req, res) => {
   }
 
   try {
-    console.log(`\n📧 Testing email to: ${to}`);
     const result = await sendMail({
       to,
       subject: "Test Email from MediQueue",
@@ -65,8 +66,8 @@ router.post("/test-email", async (req, res) => {
     });
     res.json({ success: true, message: "Test email sent", messageId: result.messageId });
   } catch (error) {
-    console.error("\n❌ Email test failed:", error.message);
-    res.status(500).json({ error: error.message });
+    console.error("Email test failed");
+    res.status(500).json({ error: "Email test failed" });
   }
 });
 

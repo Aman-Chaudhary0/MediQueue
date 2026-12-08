@@ -1,49 +1,44 @@
-import React from 'react'
+import React from "react";
 
 const UpcomingQueue = ({ patient }) => {
-
-// ==========================================================================================================================================================================
+  const isNext = patient.status === "Next";
 
   return (
-    <div
-      className={`rounded-lg p-4 md:grid md:grid-cols-4 md:items-center md:p-3 ${patient.status === "Next" ? "bg-yellow-50" : "bg-gray-50 md:hover:bg-gray-50"
-        }`}
-    >
-      {/* Token */}
-      <div className="mb-3 md:mb-0">
-        <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500 md:hidden">Token No.</span>
-        <span className="font-semibold text-blue-600">{patient.token}</span>
-      </div>
-
-      {/* Name + Age */}
-      <div className="mb-3 md:mb-0">
-        <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500 md:hidden">Patient Name</span>
-        <p className="font-medium">{patient.name}</p>
-        <p className="text-xs text-gray-500">
-          {patient.age} yrs, {patient.gender}
-        </p>
-      </div>
-
-      {/* Time */}
-      <div className="mb-3 md:mb-0">
-        <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500 md:hidden">Time</span>
-        <span className="text-gray-700">{patient.time}</span>
-      </div>
-
-      {/* Status */}
+    <article className={`grid gap-4 rounded-2xl border p-4 transition md:grid-cols-4 md:items-center md:gap-4 ${
+      isNext
+        ? "border-amber-200 bg-amber-50/70"
+        : "border-slate-100 bg-slate-50/60 hover:border-indigo-100 hover:bg-indigo-50/40"
+    }`}>
       <div>
-        <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500 md:hidden">Status</span>
-        <span
-          className={`inline-flex w-fit rounded-full px-2 py-1 text-sm ${patient.status === "Next"
-            ? "bg-yellow-200 text-yellow-800"
-            : "bg-blue-100 text-blue-600"
-            }`}
-        >
+        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400 md:hidden">Token</p>
+        <span className={`inline-flex min-w-12 items-center justify-center rounded-lg px-3 py-1.5 font-mono text-lg font-bold ${
+          isNext ? "bg-amber-100 text-amber-900" : "bg-white text-indigo-700 ring-1 ring-slate-200"
+        }`}>
+          {patient.token}
+        </span>
+      </div>
+
+      <div className="min-w-0">
+        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400 md:hidden">Patient</p>
+        <p className="truncate font-semibold text-slate-900">{patient.name}</p>
+        <p className="mt-0.5 text-sm text-slate-500">{patient.age} yrs <span aria-hidden="true">·</span> {patient.gender}</p>
+      </div>
+
+      <div>
+        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400 md:hidden">Appointment time</p>
+        <p className="text-sm font-medium text-slate-700">{patient.time}</p>
+      </div>
+
+      <div>
+        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400 md:hidden">Queue status</p>
+        <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
+          isNext ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"
+        }`}>
           {patient.status}
         </span>
       </div>
-    </div>
-  )
-}
+    </article>
+  );
+};
 
-export default UpcomingQueue
+export default UpcomingQueue;

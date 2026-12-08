@@ -1,14 +1,28 @@
 import axios from "axios";
 import {
   clearStoredSession,
-  getStoredAccessToken,
-  getStoredRefreshToken,
-  updateStoredAccessToken,
+  setStoredSession,
 } from "./tokenStorage.js";
 
 // Create axios instance
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
+const API_BASE_URL = import.meta.env.VITE_API_URL || "/api";
 let refreshPromise = null;
+const AUTH_ENDPOINTS_WITHOUT_REFRESH = [
+  "/auth/login",
+  "/auth/register",
+  "/auth/verify-otp",
+  "/auth/logout",
+  "/auth/refresh-token",
+  "/auth/forgot-password",
+  "/auth/reset-password",
+  "/auth/forgot-password-otp",
+  "/auth/forgot-password-otp/verify",
+];
+
+const isAuthEndpointWithoutRefresh = (url = "") => {
+  const pathname = url.split("?")[0].replace(/\/+$/, "");
+  return AUTH_ENDPOINTS_WITHOUT_REFRESH.some((endpoint) => pathname.endsWith(endpoint));
+};
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -22,22 +36,19 @@ export const refreshAccessToken = async () => {
       .post(
         `${API_BASE_URL}/auth/refresh-token`,
         {},
-        { 
-          withCredentials: true, 
-          timeout: 10000,
-          headers: {
-            "Authorization": `Bearer ${getStoredRefreshToken()}`
-          }
-        }
+        { withCredentials: true, timeout: 10000 }
       )
       .then((response) => {
-        const newAccessToken = response.data?.accessToken || "";
-        updateStoredAccessToken(newAccessToken);
-        return newAccessToken;
+        if (response.data?.user) setStoredSession(response.data.user);
+        return response.data;
       })
       .catch((error) => {
-        console.error("Refresh token error:", error.response?.data || error.message);
-        clearStoredSession();
+        if (error.response?.status !== 409) {
+          clearStoredSession();
+        }
+        if (error.response?.status !== 401 && error.response?.status !== 409) {
+          console.error("Unable to refresh the authentication session");
+        }
         throw error;
       })
       .finally(() => {
@@ -48,17 +59,6 @@ export const refreshAccessToken = async () => {
   return refreshPromise;
 };
 
-api.interceptors.request.use((config) => {
-  const accessToken = getStoredAccessToken();
-
-  if (accessToken) {
-    config.headers = config.headers || {};
-    config.headers.Authorization = `Bearer ${accessToken}`;
-  }
-
-  return config;
-});
-
 // Response interceptor to handle token refresh
 api.interceptors.response.use(
   (response) => response,
@@ -66,13 +66,16 @@ api.interceptors.response.use(
     const originalRequest = error.config;
 
     // If 401 and not already retried
-    if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
+    if (
+      error.response?.status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !isAuthEndpointWithoutRefresh(originalRequest.url)
+    ) {
       originalRequest._retry = true;
 
       try {
-        const newAccessToken = await refreshAccessToken();
-        originalRequest.headers = originalRequest.headers || {};
-        originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+        await refreshAccessToken();
 
         // Retry original request
         return api(originalRequest);

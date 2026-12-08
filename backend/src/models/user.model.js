@@ -88,6 +88,17 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+
+    refreshTokenRotatedAt: {
+      type: Date,
+      default: null,
+    },
+
+    tokenVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
   },
   { timestamps: true }
 );

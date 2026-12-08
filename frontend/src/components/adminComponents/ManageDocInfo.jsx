@@ -1,96 +1,78 @@
-import { BriefcaseMedical, ShieldPlus, UserRoundCheck } from "lucide-react";
-import React, { useEffect, useMemo, useState } from "react";
-import authService from "../../api/authService";
+import React, { useMemo } from "react";
+import { BriefcaseMedical, Clock3, ShieldCheck, UserRoundCheck } from "lucide-react";
 
-const ManageDocInfo = () => {
-  const [doctors, setDoctors] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+const normalizeStatus = (status) => String(status || "").trim().toLowerCase().replace(/[\s_]+/g, "-");
 
-  const fetchDoctors = async () => {
-    try {
-      setError("");
-      setLoading(true);
-      const response = await authService.getAdminDoctors();
-      const list = Array.isArray(response?.doctors) ? response.doctors : [];
-      setDoctors(list);
-    } catch (err) {
-      setError(err?.response?.data?.message || "Failed to load doctors");
-      setDoctors([]);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchDoctors();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const normalizedStatus = (s) => String(s || "").trim().toLowerCase();
-
+const ManageDocInfo = ({ doctors = [], total = 0, loading = false }) => {
   const counts = useMemo(() => {
-    const total = doctors.length;
-
-    const active = doctors.filter((d) => {
-      const st = normalizedStatus(d.status);
-      return st === "active" || st === "on-duty" || st === "onduty" || st === "onduty-today";
+    const active = doctors.filter((doctor) => {
+      const status = normalizeStatus(doctor.doctorProfile?.status ?? doctor.status);
+      return status === "active" || status === "on-duty" || status === "onduty" || status === "onduty-today";
+    }).length;
+    const pending = doctors.filter(
+      (doctor) => normalizeStatus(doctor.doctorProfile?.verificationStatus) === "pending"
+    ).length;
+    const onLeave = doctors.filter((doctor) => {
+      const status = normalizeStatus(doctor.doctorProfile?.status ?? doctor.status);
+      return status === "on-leave" || status === "onleave";
     }).length;
 
-    const onLeave = doctors.filter((d) => {
-      const st = normalizedStatus(d.status);
-      return st === "on-leave" || st === "on leave" || st === "onleave";
-    }).length;
-
-    // No separate "today" concept exists for doctors in current backend.
-    // Use active as "On Duty Today" for now.
-    const onDutyToday = active;
-
-    return { total, active, onDutyToday, onLeave };
+    return { active, pending, onLeave };
   }, [doctors]);
 
+  const stats = [
+    {
+      label: "Total doctors",
+      value: total,
+      hint: "Matching records",
+      icon: <BriefcaseMedical size={21} />,
+      iconClass: "bg-indigo-50 text-indigo-600",
+    },
+    {
+      label: "Active",
+      value: counts.active,
+      hint: "On loaded page",
+      icon: <ShieldCheck size={21} />,
+      iconClass: "bg-emerald-50 text-emerald-600",
+    },
+    {
+      label: "Pending review",
+      value: counts.pending,
+      hint: "On loaded page",
+      icon: <Clock3 size={21} />,
+      iconClass: "bg-amber-50 text-amber-600",
+    },
+    {
+      label: "On leave",
+      value: counts.onLeave,
+      hint: "On loaded page",
+      icon: <UserRoundCheck size={21} />,
+      iconClass: "bg-sky-50 text-sky-600",
+    },
+  ];
+
   return (
-    <div className="w-full py-8 sm:py-10">
-      {error ? (
-        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-center text-sm text-red-600">
-          {error}
-        </div>
-      ) : null}
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="flex w-full items-center gap-4 rounded-2xl border border-blue-300 bg-blue-50 p-5 sm:p-6">
-          <BriefcaseMedical className="h-12 w-12 shrink-0 rounded-full bg-blue-200 p-1 text-blue-900" />
+    <section aria-label="Doctor summary" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {stats.map(({ label, value, hint, icon, iconClass }) => (
+        <div
+          key={label}
+          className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
+        >
+          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${iconClass}`}>
+            {icon}
+          </span>
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-gray-600">Total Doctors</p>
-            <p className="text-2xl font-bold">{loading ? "..." : counts.total}</p>
+            <p className="text-sm font-medium text-slate-500">{label}</p>
+            <div className="mt-1 flex items-baseline gap-2">
+              <p className="text-2xl font-bold tracking-tight text-slate-950">
+                {loading && doctors.length === 0 ? "—" : value}
+              </p>
+              <p className="truncate text-xs text-slate-400">{hint}</p>
+            </div>
           </div>
         </div>
-
-        <div className="flex w-full items-center gap-4 rounded-2xl border border-green-300 bg-green-50 p-5 sm:p-6">
-          <ShieldPlus className="h-12 w-12 shrink-0 rounded-full bg-green-200 p-1 text-green-900" />
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-gray-600">Active Doctors</p>
-            <p className="text-2xl font-bold">{loading ? "..." : counts.active}</p>
-          </div>
-        </div>
-
-        <div className="flex w-full items-center gap-4 rounded-2xl border border-violet-300 bg-violet-50 p-5 sm:p-6">
-          <UserRoundCheck className="h-12 w-12 shrink-0 rounded-full bg-violet-200 p-1 text-violet-900" />
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-gray-600">On Duty Today</p>
-            <p className="text-2xl font-bold">{loading ? "..." : counts.onDutyToday}</p>
-          </div>
-        </div>
-
-        <div className="flex w-full items-center gap-4 rounded-2xl border border-orange-300 bg-orange-50 p-5 sm:p-6">
-          <UserRoundCheck className="h-12 w-12 shrink-0 rounded-full bg-orange-200 p-1 text-orange-900" />
-          <div className="min-w-0">
-            <p className="text-xs font-semibold text-gray-600">On leave</p>
-            <p className="text-2xl font-bold">{loading ? "..." : counts.onLeave}</p>
-          </div>
-        </div>
-      </div>
-    </div>
+      ))}
+    </section>
   );
 };
 

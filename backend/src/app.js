@@ -1,6 +1,7 @@
 import express from "express";
 import cookieParser from "cookie-parser";
 import cors from "cors";
+import helmet from "helmet";
 import authRoutes from "./routes/auth.routes.js";
 import forgotPasswordOtpRoutes from "./routes/forgotPasswordOtp.routes.js";
 import patientRoutes from "./routes/patient.routes.js";
@@ -17,7 +18,9 @@ const app = express();
 
 // Build allowed origins list from FRONTEND_URL env (supports comma-separated multiple URLs)
 const buildAllowedOrigins = () => {
-  const raw = process.env.FRONTEND_URL || "http://localhost:5173";
+  const raw =
+    process.env.FRONTEND_URL ||
+    (process.env.NODE_ENV === "development" ? "http://localhost:5173" : "");
   return raw.split(",").map((u) => u.trim()).filter(Boolean);
 };
 
@@ -35,8 +38,9 @@ const corsOptions = {
   allowedHeaders: ["Content-Type", "Authorization"],
 };
 
+app.use(helmet());
 app.use(cors(corsOptions));
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 app.use(sanitizeRequest);
 

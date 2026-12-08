@@ -1,16 +1,29 @@
 import Doctor from "../models/docter.model.js";
 import User from "../models/user.model.js";
+import Appointment from "../models/appointment.model.js";
+import Schedule from "../models/Schedule.model.js";
 import mongoose from "mongoose";
-import imagekit from "../config/imagekit.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { uploadImageToImageKit } from "../utils/uploadImage.js";
+import { recordAdminAudit } from "../utils/adminAudit.js";
 import {
   ConflictError,
   ForbiddenError,
-  InternalServerError,
   NotFoundError,
   ValidationError,
 } from "../utils/errors.js";
 
+const doctorProfileFields = new Set([
+  "specialization",
+  "department",
+  "experience",
+  "mobileNo",
+  "hospital",
+  "consultationFee",
+  "qualifications",
+  "bio",
+  "profilePic",
+]);
 
 // CREATE DOCTOR PROFILE (by admin)
 export const createDoctorProfile = asyncHandler(async (req, res) => {
@@ -32,10 +45,10 @@ export const createDoctorProfile = asyncHandler(async (req, res) => {
       !userId ||
       !specialization ||
       !department ||
-      !experience ||
+      experience == null ||
       !mobileNo ||
       !hospital ||
-      !consultationFee
+      consultationFee == null
     ) {
       throw new ValidationError("Please provide all required fields");
     }
@@ -68,6 +81,16 @@ export const createDoctorProfile = asyncHandler(async (req, res) => {
       qualifications,
       bio,
       profilePic,
+      status: "inactive",
+      isAvailable: false,
+      verificationStatus: "pending",
+    });
+
+    await recordAdminAudit({
+      actorId: req.user._id,
+      action: "doctor.profile_created",
+      targetType: "doctor",
+      targetId: doctor._id,
     });
 
     // Populate user data
@@ -169,7 +192,9 @@ export const getAllDoctors = asyncHandler(async (req, res) => {
 // UPDATE DOCTOR PROFILE (by id, admin:any doctor, doctor:self only)
 export const updateDoctorProfile = asyncHandler(async (req, res) => {
     const { doctorId } = req.params;
-    const updates = req.body;
+    const updates = Object.fromEntries(
+      Object.entries(req.body).filter(([field]) => doctorProfileFields.has(field))
+    );
 
     // If someone accidentally hits PUT /api/doctor/me on this route,
     // prevent Cast-to-ObjectId errors.
@@ -180,9 +205,6 @@ export const updateDoctorProfile = asyncHandler(async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(doctorId)) {
       throw new ValidationError("Invalid doctorId");
     }
-
-    // Don't allow updating user field
-    delete updates.user;
 
     const existingDoctor = await Doctor.findById(doctorId).populate("user", "role");
     if (!existingDoctor) {
@@ -197,9 +219,18 @@ export const updateDoctorProfile = asyncHandler(async (req, res) => {
     }
 
     const doctor = await Doctor.findByIdAndUpdate(doctorId, updates, {
-      new: true,
+      returnDocument: "after",
       runValidators: true,
     }).populate("user", "name email");
+
+    if (req.user.role === "admin" && Object.keys(updates).length > 0) {
+      await recordAdminAudit({
+        actorId: req.user._id,
+        action: "doctor.profile_updated",
+        targetType: "doctor",
+        targetId: doctor._id,
+      });
+    }
 
     res.status(200).json({
       success: true,
@@ -228,23 +259,9 @@ export const updateCurrentDoctorProfile = asyncHandler(async (req, res) => {
     if (typeof req.body.consultationFee !== "undefined") doctorUpdates.consultationFee = req.body.consultationFee;
     if (typeof req.body.hospital !== "undefined") doctorUpdates.hospital = req.body.hospital;
     if (typeof req.body.bio !== "undefined") doctorUpdates.bio = req.body.bio;
-    if (typeof req.body.status !== "undefined") doctorUpdates.status = req.body.status;
-
     // Update profile pic if a file is provided
     if (req.file) {
-      if (!imagekit || typeof imagekit.upload !== "function") {
-        throw new InternalServerError(
-          "ImageKit is not configured. Please set IMAGEKIT_PUBLIC_KEY, IMAGEKIT_PRIVATE_KEY, IMAGEKIT_URL_ENDPOINT in backend/.env"
-        );
-      }
-
-      const response = await imagekit.upload({
-        file: req.file.buffer,
-        fileName: req.file.originalname,
-        folder: "/mediqueue",
-      });
-
-      doctorUpdates.profilePic = response.url;
+      doctorUpdates.profilePic = await uploadImageToImageKit(req.file);
     }
 
     // Apply updates
@@ -269,19 +286,60 @@ export const updateDoctorStatus = asyncHandler(async (req, res) => {
     const { doctorId } = req.params;
     const { status } = req.body;
 
-    if (!["active", "inactive", "on-leave"].includes(status)) {
-      throw new ValidationError("Invalid status. Must be 'active', 'inactive', or 'on-leave'");
+    const currentDoctor = await Doctor.findById(doctorId);
+    if (!currentDoctor) throw new NotFoundError("Doctor not found");
+
+    const verificationStatus = currentDoctor.verificationStatus || "approved";
+    if (status !== "inactive" && verificationStatus !== "approved") {
+      await recordAdminAudit({
+        actorId: req.user._id,
+        action: `doctor.status_${status}`,
+        targetType: "doctor",
+        targetId: currentDoctor._id,
+        outcome: "failure",
+      });
+      throw new ConflictError("Only approved doctors can be activated or placed on leave");
     }
 
-    const doctor = await Doctor.findByIdAndUpdate(
-      doctorId,
-      { status },
-      { new: true }
-    ).populate("user", "name email");
+    const currentStatus = currentDoctor.status || "active";
+    const result = await Doctor.updateOne(
+      {
+        _id: currentDoctor._id,
+        status: currentStatus === "active" ? { $in: ["active", null] } : currentStatus,
+        verificationStatus: verificationStatus === "approved"
+          ? { $in: ["approved", null] }
+          : verificationStatus,
+        isAvailable: currentDoctor.isAvailable === true
+          ? { $in: [true, null] }
+          : currentDoctor.isAvailable,
+      },
+      {
+        $set: {
+          status,
+          isAvailable: status === "active",
+        },
+      },
+      { runValidators: true }
+    );
 
-    if (!doctor) {
-      throw new NotFoundError("Doctor not found");
+    if (result.matchedCount !== 1) {
+      await recordAdminAudit({
+        actorId: req.user._id,
+        action: `doctor.status_${status}`,
+        targetType: "doctor",
+        targetId: currentDoctor._id,
+        outcome: "failure",
+      });
+      throw new ConflictError("Doctor status changed before this action completed");
     }
+    const doctor = await Doctor.findById(doctorId).populate("user", "name email");
+
+    await recordAdminAudit({
+      actorId: req.user._id,
+      action: `doctor.status_${status}`,
+      targetType: "doctor",
+      targetId: doctor._id,
+    });
 
     res.status(200).json({
       success: true,
@@ -297,15 +355,32 @@ export const updateDoctorStatus = asyncHandler(async (req, res) => {
 export const deleteDoctor = asyncHandler(async (req, res) => {
     const { doctorId } = req.params;
 
-    const doctor = await Doctor.findByIdAndDelete(doctorId);
+    const doctor = await Doctor.findById(doctorId);
+    if (!doctor) throw new NotFoundError("Doctor not found");
 
-    if (!doctor) {
-      throw new NotFoundError("Doctor not found");
+    if (await Appointment.exists({ doctor: doctor._id })) {
+      await recordAdminAudit({
+        actorId: req.user._id,
+        action: "doctor.deleted",
+        targetType: "doctor",
+        targetId: doctor._id,
+        outcome: "failure",
+      });
+      throw new ConflictError("Doctors with appointment history cannot be deleted; deactivate the doctor instead");
     }
 
+    await Schedule.deleteMany({ doctor: doctor._id });
+    await Doctor.deleteOne({ _id: doctor._id });
+    await User.deleteOne({ _id: doctor.user, role: "doctor" });
+    await recordAdminAudit({
+      actorId: req.user._id,
+      action: "doctor.deleted",
+      targetType: "doctor",
+      targetId: doctor._id,
+    });
     res.status(200).json({
       success: true,
-      message: "Doctor deleted successfully",
+      message: "Doctor and unreferenced profile records deleted successfully",
     });
 });
 

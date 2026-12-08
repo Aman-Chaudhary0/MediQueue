@@ -1,5 +1,31 @@
 import api from "./axiosConfig.js";
 
+const toCalendarDate = (value) => {
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const [year, month, day] = value.split('-').map(Number)
+    const localDate = new Date(year, month - 1, day)
+    if (
+      Number.isNaN(localDate.getTime()) ||
+      localDate.getFullYear() !== year ||
+      localDate.getMonth() !== month - 1 ||
+      localDate.getDate() !== day
+    ) {
+      throw new Error('A valid appointment date is required')
+    }
+    return value;
+  }
+
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new Error("A valid appointment date is required");
+  }
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
 const authService = {
   registerPatient: async (name, email, password) => {
     const response = await api.post("/auth/register", { name, email, password });
@@ -72,13 +98,20 @@ const authService = {
   },
 
   getAvailableSlots: async (doctorId, date) => {
-    const response = await api.get("/appointments/available-slots", { params: { doctorId, date } });
+    const response = await api.get("/appointments/available-slots", {
+      params: { doctorId, date: toCalendarDate(date) },
+    });
     return response.data;
   },
 
   bookAppointment: async (doctorId, appointmentDate, startTime, endTime, reason, notes = "") => {
     const response = await api.post("/appointments/book", {
-      doctorId, appointmentDate, startTime, endTime, reason, notes,
+      doctorId,
+      appointmentDate: toCalendarDate(appointmentDate),
+      startTime,
+      endTime,
+      reason,
+      notes,
     });
     return response.data;
   },

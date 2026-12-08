@@ -35,14 +35,14 @@ router.post(
 
 
 // GET ALL
-router.get("/", protect, authenticatedApiRateLimiter, getPatients);
+router.get("/", protect, authenticatedApiRateLimiter, authorizeRoles("admin"), getPatients);
 
 
 // GET MY PATIENT (current logged-in user)
 router.get("/me", protect, authenticatedApiRateLimiter, getMyPatient);
 
 // GET SINGLE
-router.get("/:id", protect, authenticatedApiRateLimiter, getPatient);
+router.get("/:id", protect, authenticatedApiRateLimiter, authorizeRoles("patient", "admin"), getPatient);
 
 
 // UPDATE

@@ -5,62 +5,58 @@ const DashRecentAppointments = ({ item }) => {
     const navigate = useNavigate()
     const statusClasses =
         item.status === "Completed"
-            ? "bg-green-100 text-green-500"
+            ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
             : item.status === "Pending" || item.status === "Upcoming" || item.status === "Confirmed"
-                ? "bg-yellow-100 text-yellow-600"
-                : "bg-red-100 text-red-600"
+                ? "bg-amber-50 text-amber-700 ring-amber-200"
+                : item.status === "Cancelled"
+                    ? "bg-rose-50 text-rose-700 ring-rose-200"
+                    : "bg-slate-100 text-slate-700 ring-slate-200"
 
 // ==========================================================================================================================================================================
 
     return (
-        <tr className="border-b hover:bg-gray-50 text-xs sm:text-sm">
-
-            {/* Doctor Column */}
-            <td className="p-2 sm:p-3 flex items-center gap-2 sm:gap-3">
+        <tr className="border-b border-slate-100 text-xs transition-colors hover:bg-indigo-50/40 sm:text-sm">
+            <td className="px-4 py-3">
+                <div className="flex min-w-0 items-center gap-3">
                 <img
                     src={item.photo || 'https://via.placeholder.com/100'}
                     alt={item.doctorName}
-                    className="w-8 sm:w-10 h-8 sm:h-10 rounded-full shrink-0"
+                    className="h-10 w-10 shrink-0 rounded-xl object-cover ring-2 ring-indigo-50"
                 />
-                <div className="hidden sm:block">
-                    <p className="font-medium text-xs sm:text-sm">{item.doctorName}</p>
-                    <p className="text-xs text-gray-500">{item.hospital}</p>
+                <div className="min-w-0">
+                    <p className="truncate font-semibold text-gray-900">{item.doctorName}</p>
+                    <p className="mt-0.5 max-w-48 truncate text-[11px] text-gray-500">{item.hospital}</p>
                 </div>
-                <div className="sm:hidden">
-                    <p className="font-medium text-xs">{item.doctorName.split(' ')[1]}</p>
                 </div>
             </td>
 
-            {/* Specialization */}
-            <td className="p-2 sm:p-3 text-gray-500 hidden sm:table-cell text-xs">{item.specialization}</td>
+            <td className="hidden px-4 py-3 text-xs text-gray-600 sm:table-cell">{item.specialization}</td>
 
-            {/* Date & Time */}
-            <td className="p-2 sm:p-3 text-gray-800 hidden md:table-cell text-xs">{item.date} <br />  <span className="text-xs font-semibold text-gray-500">{item.time}</span></td>
+            <td className="hidden px-4 py-3 text-xs text-gray-700 md:table-cell">
+                <span className="font-medium">{item.date}</span>
+                <span className="mt-0.5 block text-gray-500">{item.time}</span>
+            </td>
 
-
-
-            {/* Token */}
-            <td className="p-2 sm:p-3">
-                <span className='bg-blue-100 py-1 sm:py-3 px-2 sm:px-5 text-blue-600 text-center rounded-2xl text-sm sm:text-lg font-bold'>
+            <td className="px-4 py-3">
+                <span className='inline-flex min-w-12 items-center justify-center rounded-xl bg-indigo-50 px-3 py-2 font-mono text-sm font-bold text-indigo-700'>
                     {item.token}
                 </span>
             </td>
 
-            {/* Status */}
-            <td className="p-2 sm:p-3">
+            <td className="px-4 py-3">
                 <span
-                    className={`px-2 sm:px-3 py-1 sm:py-2 rounded-xl text-xs sm:text-sm font-bold ${statusClasses}`}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-semibold ring-1 ring-inset ${statusClasses}`}
                 >
+                    <span className="h-1.5 w-1.5 rounded-full bg-current" />
                     {item.status}
                 </span>
             </td>
 
-            {/* Action */}
-            <td className="p-2 sm:p-3">
+            <td className="px-4 py-3">
                 <button
                     type="button"
                     onClick={() => navigate(`/patient/appointment/${item.id}`)}
-                    className='text-xs sm:text-sm text-blue-600 px-1 sm:px-2 py-1 rounded hover:bg-blue-600 hover:text-white transition duration-300 border-2 border-blue-600 font-semibold truncate'
+                    className='rounded-lg border border-indigo-200 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:border-indigo-600 hover:bg-indigo-600 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600'
                 >
                     View
                 </button>

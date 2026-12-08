@@ -1,103 +1,69 @@
-import React, { useEffect, useState } from 'react'
-import { CircleCheck, ClipboardClock, Clock, Users } from 'lucide-react';
-import authService from '../../api/authService';
+import React, { useEffect, useState } from "react";
+import { CircleCheck, ClipboardClock, Clock3, Users } from "lucide-react";
+import authService from "../../api/authService";
 
+const EMPTY_STATS = { total: 0, completed: 0, inProgress: 0, pending: 0 };
 
 const DocAppointmentsInfo = () => {
-    const [stats, setStats] = useState({
-        total: 0,
-        completed: 0,
-        inProgress: 0,
-        pending: 0,
-    })
-    const [loading, setLoading] = useState(true)
-    const [error, setError] = useState('')
+  const [stats, setStats] = useState(EMPTY_STATS);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-    useEffect(() => {
-        const fetchDoctorAppointmentStats = async () => {
-            try {
-                setLoading(true)
-                setError('')
+  useEffect(() => {
+    const fetchStats = async () => {
+      try {
+        setError("");
+        const response = await authService.getDoctorAppointmentStats();
+        setStats(response?.stats || EMPTY_STATS);
+      } catch (requestError) {
+        setError(requestError?.response?.data?.message || "Failed to load appointment stats");
+      } finally {
+        setLoading(false);
+      }
+    };
 
-                const response = await authService.getDoctorAppointmentStats()
-                setStats(response?.stats || {
-                    total: 0,
-                    completed: 0,
-                    inProgress: 0,
-                    pending: 0,
-                })
-            } catch (err) {
-                setError(err?.response?.data?.message || 'Failed to load appointment stats')
-            } finally {
-                setLoading(false)
-            }
-        }
-
-        fetchDoctorAppointmentStats()
-    }, [])
-
-// ==========================================================================================================================================================================
+    fetchStats();
+  }, []);
 
   const statCards = [
-    {
-      title: 'Total Appointments',
-      value: stats.total,
-      icon: Users,
-      wrapperClass: 'border-blue-300 bg-blue-50',
-      iconClass: 'bg-blue-200 text-blue-900',
-    },
-    {
-      title: 'Completed',
-      value: stats.completed,
-      icon: CircleCheck,
-      wrapperClass: 'border-green-300 bg-green-50',
-      iconClass: 'bg-green-200 text-green-900',
-    },
-    {
-      title: 'In Progress',
-      value: stats.inProgress,
-      icon: Clock,
-      wrapperClass: 'border-orange-300 bg-orange-50',
-      iconClass: 'bg-orange-200 text-orange-900',
-    },
-    {
-      title: 'Pending',
-      value: stats.pending,
-      icon: ClipboardClock,
-      wrapperClass: 'border-violet-300 bg-violet-50',
-      iconClass: 'bg-violet-200 text-violet-900',
-    },
-  ]
+    { title: "Total appointments", value: stats.total, icon: <Users size={21} />, tone: "indigo" },
+    { title: "Completed", value: stats.completed, icon: <CircleCheck size={21} />, tone: "emerald" },
+    { title: "In progress", value: stats.inProgress, icon: <Clock3 size={21} />, tone: "amber" },
+    { title: "Pending", value: stats.pending, icon: <ClipboardClock size={21} />, tone: "sky" },
+  ];
+
+  const tones = {
+    indigo: "bg-indigo-50 text-indigo-600",
+    emerald: "bg-emerald-50 text-emerald-600",
+    amber: "bg-amber-50 text-amber-600",
+    sky: "bg-sky-50 text-sky-600",
+  };
+
+  if (error) {
+    return (
+      <div role="alert" className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+        {error}
+      </div>
+    );
+  }
 
   return (
-      <div className='w-full py-8 sm:py-10'>
-            {loading ? (
-                <div className='rounded-2xl bg-white p-6 text-center text-sm text-gray-600 shadow-md'>
-                    Loading appointment stats...
-                </div>
-            ) : error ? (
-                <div className='rounded-2xl bg-red-50 p-6 text-center text-sm text-red-600 shadow-md'>
-                    {error}
-                </div>
-            ) : (
-                <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4'>
-                    {statCards.map((card) => {
-                        const Icon = card.icon
+    <section aria-label="Appointment statistics" className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {statCards.map(({ title, value, icon, tone }) => (
+        <article key={title} className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${tones[tone]}`}>
+            {icon}
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-slate-500">{title}</p>
+            <p className="mt-1 text-2xl font-bold tracking-tight text-slate-950">
+              {loading ? <span className="inline-block h-7 w-8 animate-pulse rounded bg-slate-100" /> : value}
+            </p>
+          </div>
+        </article>
+      ))}
+    </section>
+  );
+};
 
-                        return (
-                            <div key={card.title} className={`flex items-center gap-4 rounded-2xl border p-5 sm:p-6 ${card.wrapperClass}`}>
-                                <Icon className={`h-12 w-12 shrink-0 rounded-full p-1 ${card.iconClass}`} />
-                                <div className='min-w-0'>
-                                    <p className='text-xs font-semibold text-gray-600'>{card.title}</p>
-                                    <p className='text-2xl font-bold'>{card.value}</p>
-                                </div>
-                            </div>
-                        )
-                    })}
-                </div>
-            )}
-      </div>
-  )
-}
-
-export default DocAppointmentsInfo
+export default DocAppointmentsInfo;

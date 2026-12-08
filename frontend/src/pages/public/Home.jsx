@@ -1,32 +1,30 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import Navbar from '../../components/Navbar'
 import HomeHeroSection from '../../components/common/HomeHeroSection'
 import HomeHowWorks from '../../components/common/HomeHowWorks'
 import HomeWhyChoose from '../../components/common/HomeWhyChoose'
 
 const Home = () => {
+    useEffect(() => {
+        const sectionId = window.location.hash.slice(1)
+        if (!sectionId) return
 
-// ==========================================================================================================================================================================
+        requestAnimationFrame(() => {
+            const section = document.getElementById(sectionId)
+            if (!section) return
+            const top = section.getBoundingClientRect().top + window.scrollY - 96
+            window.scrollTo({ top, behavior: 'smooth' })
+        })
+    }, [])
 
     return (
         <div className='min-h-screen'>
             <Navbar />
-
-            <main className='bg-gray-100/60 pb-12 sm:pb-16'>
-
+            <main className='pb-12 sm:pb-16'>
                 <HomeHeroSection />
-
-                <div className='mq-page-shell'>
-                    <HomeHowWorks />
-                </div>
-
-                <div className='mq-page-shell'>
-                    <HomeWhyChoose />
-                </div>
-              
-
+                <HomeHowWorks />
+                <HomeWhyChoose />
             </main>
-
         </div>
     )
 }

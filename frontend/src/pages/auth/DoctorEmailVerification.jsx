@@ -27,7 +27,7 @@ const DoctorEmailVerification = () => {
       const response = await authService.verifyDoctorOtp(email, otp);
 
       if (response.success) {
-        login(response.user, response.accessToken);
+        login(response.user)
         setSuccess("Email verified successfully. Redirecting to doctor dashboard...");
         setTimeout(() => {
           navigate("/doctor/dashboard", { replace: true });

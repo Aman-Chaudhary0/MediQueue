@@ -1,7 +1,21 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-import { LogOut, AlertTriangle, Eye, EyeOff } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Camera,
+  CheckCircle2,
+  CreditCard,
+  Eye,
+  EyeOff,
+  HeartPulse,
+  LogOut,
+  Phone,
+  Save,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
 import patientService from "../../api/patientService";
 import authService from "../../api/authService";
 
@@ -46,6 +60,10 @@ const PatientProfile = () => {
     policyNumber: "",
     groupNumber: ""
   });
+  const showLoading = authLoading || (isAuthenticated && loading);
+  const displayError = !authLoading && !isAuthenticated
+    ? "Please login again to load patient profile."
+    : error;
 
   const openFilePicker = () => {
     if (fileInputRef.current) {
@@ -56,12 +74,7 @@ const PatientProfile = () => {
   };
 
   useEffect(() => {
-    if (authLoading) return;
-    if (!isAuthenticated) {
-      setLoading(false);
-      setError("Please login again to load patient profile.");
-      return;
-    }
+    if (authLoading || !isAuthenticated) return;
 
     const fetchMyPatient = async () => {
       try {
@@ -219,28 +232,30 @@ const PatientProfile = () => {
 
   // ==========================================================================================================================================================================
 
-  if (loading) {
+  if (showLoading) {
     return (
-      <div className="bg-gray-50 min-h-screen p-6 flex items-center justify-center">
-        <div className="bg-white rounded-lg shadow-lg p-8 text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading your profile...</p>
+      <div className="flex min-h-screen items-center justify-center px-4 py-10">
+        <div role="status" className="glass-card w-full max-w-sm rounded-3xl p-8 text-center">
+          <div className="mx-auto mb-4 h-11 w-11 animate-spin rounded-full border-4 border-indigo-100 border-t-indigo-600"></div>
+          <p className="text-sm font-medium text-gray-600">Loading your profile...</p>
         </div>
       </div>
     );
   }
 
-  if (error && !patientUserId) {
+  if (displayError && !patientUserId) {
     return (
-      <div className="bg-gray-50 min-h-screen p-6 flex items-center justify-center">
-        <div className="bg-white rounded-lg shadow-lg p-8 max-w-sm mx-auto">
-          <div className="flex items-center gap-3 mb-4">
-            <AlertTriangle className="text-red-600" size={24} />
-            <h2 className="text-lg font-semibold text-gray-800">Error</h2>
+      <div className="flex min-h-screen items-center justify-center px-4 py-10">
+        <div className="glass-card mx-auto w-full max-w-sm rounded-3xl p-6 sm:p-8">
+          <div className="mb-4 flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+              <AlertTriangle size={21} />
+            </div>
+            <h2 className="text-lg font-bold text-gray-900">Unable to load profile</h2>
           </div>
-          <p className="text-gray-600 mb-6">{error}</p>
+          <p className="mb-6 text-sm leading-6 text-gray-600">{displayError}</p>
           <button
-            className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            className="w-full rounded-xl bg-linear-to-r from-indigo-600 to-cyan-500 px-4 py-3 text-sm font-semibold text-white shadow-md shadow-indigo-200 transition hover:-translate-y-0.5"
             onClick={() => window.location.reload()}
           >
             Retry
@@ -253,31 +268,45 @@ const PatientProfile = () => {
 // ==========================================================================================================================================================================
 
   return (
-    <div className="bg-gray-50 min-h-screen p-6">
-      {/* Header */}
-      <div className="mb-6">
-        <h1 className="text-2xl font-semibold text-gray-800">Edit Patient Profile</h1>
-        <p className="text-gray-500 text-sm">Update your personal information</p>
-
-        <div className="mt-3 text-sm text-gray-700">
-          {loading ? (
-            <span>Loading profile...</span>
-          ) : error ? (
-            <span className="text-red-600">{error}</span>
-          ) : (
-            <span>
-              Your ID :{" "}
-              <span className="font-semibold">{patientUserId || "-"}</span>
-            </span>
-          )}
+    <div className="min-h-screen px-3 py-5 sm:px-6 sm:py-8 lg:px-8">
+      <div className="mx-auto max-w-5xl">
+      <header className="mb-6 sm:mb-8">
+        <button
+          type="button"
+          onClick={() => navigate("/patient/dashboard")}
+          className="mb-5 inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-white/70 px-4 py-2 text-sm font-semibold text-indigo-700 shadow-sm transition hover:-translate-x-0.5 hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+        >
+          <ArrowLeft size={17} /> Back to dashboard
+        </button>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-indigo-100 bg-indigo-50 px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-indigo-700">
+              <UserRound size={14} /> Patient account
+            </div>
+            <h1 className="text-3xl font-bold tracking-tight text-gray-900 sm:text-4xl">Your profile</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600 sm:text-base">Keep your contact and health information up to date for better care.</p>
+          </div>
+          <span className="inline-flex w-fit max-w-full flex-wrap items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-3 py-2 text-xs font-medium text-gray-600 sm:flex-nowrap">
+            <ShieldCheck size={15} className="text-emerald-600" />
+            Profile ID <span className="break-all font-semibold text-gray-900">{patientUserId || "-"}</span>
+          </span>
         </div>
 
-        {saveError ? <div className="mt-2 p-3 rounded-lg border border-red-300 bg-red-50 text-sm text-red-600">{saveError}</div> : null}
-        {saveSuccess ? <div className="mt-2 p-3 rounded-lg border border-green-300 bg-green-50 text-sm text-green-700">{saveSuccess}</div> : null}
-      </div>
+        {saveError ? (
+          <div role="alert" className="mt-5 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3.5 text-sm text-rose-800">
+            <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+            <span>{saveError}</span>
+          </div>
+        ) : null}
+        {saveSuccess ? (
+          <div role="status" aria-live="polite" className="mt-5 flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3.5 text-sm text-emerald-800">
+            <CheckCircle2 size={18} className="mt-0.5 shrink-0" />
+            <span>{saveSuccess}</span>
+          </div>
+        ) : null}
+      </header>
 
-      {/* Main Card */}
-      <div className="bg-white rounded-xl shadow-md p-6 max-w-3xl mx-auto">
+      <main className="glass-card overflow-hidden rounded-3xl">
         {/* Hidden file input */}
         <input
           ref={fileInputRef}
@@ -288,83 +317,99 @@ const PatientProfile = () => {
         />
 
         {/* Profile Photo */}
-        <div className="flex items-center gap-6 mb-6">
+        <div className="flex flex-col gap-4 border-b border-indigo-100/70 bg-linear-to-r from-indigo-50/80 via-white/50 to-cyan-50/70 p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-6">
           <button
             type="button"
             onClick={openFilePicker}
-            className="relative"
+            className="group relative mx-auto shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-600 sm:mx-0"
             aria-label="Upload profile photo"
             title="Upload profile photo"
           >
             <img
               src={uploadPreviewUrl || profilePic || "https://via.placeholder.com/100"}
-              alt="patient"
-              className="w-24 h-24 rounded-full object-cover border border-gray-200"
+              alt="Patient profile"
+              className="h-24 w-24 rounded-full border-4 border-white object-cover shadow-md ring-1 ring-indigo-100 sm:h-28 sm:w-28"
             />
+            <span className="absolute bottom-0 right-0 flex h-9 w-9 items-center justify-center rounded-full border-2 border-white bg-indigo-600 text-white shadow-md transition group-hover:scale-105">
+              <Camera size={16} />
+            </span>
           </button>
 
-          <div>
+          <div className="min-w-0 text-center sm:text-left">
+            <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">Profile photo</p>
+            <h2 className="mt-1 truncate text-xl font-bold text-gray-900">{fullName || "Patient"}</h2>
+            <p className="mt-1 text-sm text-gray-500">A clear photo makes your profile easier to recognize.</p>
             <button
               type="button"
               onClick={openFilePicker}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+              className="mt-3 inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 shadow-sm transition hover:border-indigo-300 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
             >
-              Upload Photo
+              <Camera size={16} /> Change photo
             </button>
-            <p className="text-xs text-gray-500 mt-1">JPG, PNG up to 2MB</p>
+            <p className="mt-2 text-xs text-gray-500">JPG/PNG, up to 2 MB</p>
             {selectedFile ? (
-              <p className="text-xs text-gray-600 mt-2">Selected: {selectedFile.name}</p>
+              <p className="mt-2 truncate text-xs font-medium text-indigo-700">Selected: {selectedFile.name}</p>
             ) : null}
           </div>
         </div>
 
         {/* Form */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 gap-5 p-4 sm:gap-6 sm:p-6 md:grid-cols-2 lg:p-8">
+          <div className="md:col-span-2 flex items-center gap-3 border-b border-slate-100 pb-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+              <UserRound size={18} />
+            </span>
+            <div>
+              <h2 className="font-bold text-gray-900">Personal information</h2>
+              <p className="text-xs text-gray-500">Your basic contact details</p>
+            </div>
+          </div>
+
           {/* Name */}
           <div className="md:col-span-2">
-            <label className="text-sm text-gray-600">Full Name</label>
+            <label className="block text-sm font-semibold text-slate-700">Full name</label>
             <input
               type="text"
               value={fullName}
               onChange={(e) => { setFullName(e.target.value); setFieldErrors(p => ({...p, fullName:''})) }}
-              className={`w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none ${fieldErrors.fullName ? 'border-red-400' : 'border-gray-300'}`}
+              className={`mt-1.5 w-full rounded-xl border bg-white px-4 py-3 text-sm text-gray-800 shadow-sm transition focus:outline-none focus:ring-4 focus:ring-indigo-100 ${fieldErrors.fullName ? 'border-rose-400 focus:border-rose-400' : 'border-slate-200 focus:border-indigo-400'}`}
             />
             {fieldErrors.fullName && <p className="mt-1 text-xs text-red-500">{fieldErrors.fullName}</p>}
           </div>
 
           {/* Age */}
           <div>
-            <label className="text-sm text-gray-600">Age</label>
+            <label className="block text-sm font-semibold text-slate-700">Age</label>
             <input
               type="number"
               value={age}
               onChange={(e) => { setAge(e.target.value); setFieldErrors(p => ({...p, age:''})) }}
-              className={`w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none ${fieldErrors.age ? 'border-red-400' : 'border-gray-300'}`}
+              className={`mt-1.5 w-full rounded-xl border bg-white px-4 py-3 text-sm text-gray-800 shadow-sm transition focus:outline-none focus:ring-4 focus:ring-indigo-100 ${fieldErrors.age ? 'border-rose-400 focus:border-rose-400' : 'border-slate-200 focus:border-indigo-400'}`}
             />
             {fieldErrors.age && <p className="mt-1 text-xs text-red-500">{fieldErrors.age}</p>}
           </div>
 
           {/* Mobile */}
           <div>
-            <label className="text-sm text-gray-600">Mobile Number</label>
+            <label className="block text-sm font-semibold text-slate-700">Mobile number</label>
             <input
-              type="text"
+              type="tel"
               value={mobileNo}
               onChange={(e) => { setMobileNo(e.target.value); setFieldErrors(p => ({...p, mobileNo:''})) }}
-              className={`w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none ${fieldErrors.mobileNo ? 'border-red-400' : 'border-gray-300'}`}
+              className={`mt-1.5 w-full rounded-xl border bg-white px-4 py-3 text-sm text-gray-800 shadow-sm transition focus:outline-none focus:ring-4 focus:ring-indigo-100 ${fieldErrors.mobileNo ? 'border-rose-400 focus:border-rose-400' : 'border-slate-200 focus:border-indigo-400'}`}
             />
             {fieldErrors.mobileNo && <p className="mt-1 text-xs text-red-500">{fieldErrors.mobileNo}</p>}
           </div>
 
           {/* Gender */}
           <div className="md:col-span-2">
-            <label className="text-sm text-gray-600 mb-2 block">Gender</label>
+            <label className="mb-2 block text-sm font-semibold text-slate-700">Gender</label>
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
                 onClick={() => setGender("male")}
-                className={`px-4 py-2 rounded-lg border ${
-                  gender === "male" ? "bg-blue-600 text-white" : "bg-white text-gray-600"
+                className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                  gender === "male" ? "border-indigo-600 bg-indigo-600 text-white shadow-sm" : "border-slate-200 bg-white text-gray-600 hover:border-indigo-200 hover:bg-indigo-50"
                 }`}
               >
                 Male
@@ -373,8 +418,8 @@ const PatientProfile = () => {
               <button
                 type="button"
                 onClick={() => setGender("female")}
-                className={`px-4 py-2 rounded-lg border ${
-                  gender === "female" ? "bg-blue-600 text-white" : "bg-white text-gray-600"
+                className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                  gender === "female" ? "border-indigo-600 bg-indigo-600 text-white shadow-sm" : "border-slate-200 bg-white text-gray-600 hover:border-indigo-200 hover:bg-indigo-50"
                 }`}
               >
                 Female
@@ -383,8 +428,8 @@ const PatientProfile = () => {
               <button
                 type="button"
                 onClick={() => setGender("other")}
-                className={`px-4 py-2 rounded-lg border ${
-                  gender === "other" ? "bg-blue-600 text-white" : "bg-white text-gray-600"
+                className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                  gender === "other" ? "border-indigo-600 bg-indigo-600 text-white shadow-sm" : "border-slate-200 bg-white text-gray-600 hover:border-indigo-200 hover:bg-indigo-50"
                 }`}
               >
                 Other
@@ -392,189 +437,200 @@ const PatientProfile = () => {
             </div>
           </div>
 
+          <div className="md:col-span-2 flex items-center gap-3 border-b border-slate-100 pb-3 pt-2">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+              <HeartPulse size={18} />
+            </span>
+            <div>
+              <h2 className="font-bold text-gray-900">Health information</h2>
+              <p className="text-xs text-gray-500">Share details that may help your care team</p>
+            </div>
+          </div>
+
           {/* Medical History */}
           <div className="md:col-span-2">
-            <label className="text-sm text-gray-600">Medical History</label>
+            <label className="block text-sm font-semibold text-slate-700">Medical history</label>
             <textarea
               value={medicalHistory}
               onChange={(e) => setMedicalHistory(e.target.value.slice(0, 2000))}
               placeholder="e.g., Diabetes, Hypertension, Previous surgeries"
-              className="w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-              rows="3"
+              className="mt-1.5 w-full resize-y rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-gray-800 shadow-sm transition placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-100"
+              rows={3}
               maxLength="2000"
             />
-            <div className="text-xs text-gray-500 mt-1">{medicalHistory.length}/2000 characters</div>
+            <div className="mt-1 text-right text-xs text-gray-400">{medicalHistory.length}/2000 characters</div>
           </div>
 
           {/* Allergies */}
           <div className="md:col-span-2">
-            <label className="text-sm text-gray-600">Allergies</label>
+            <label className="block text-sm font-semibold text-slate-700">Allergies</label>
             <textarea
               value={allergies}
-              onChange={(e) => setAllergies(e.target.value.slice(0, 1000))}
+              onChange={(e) => setAllergies(e.target.value.slice(0, 500))}
               placeholder="e.g., Penicillin, Peanuts, Shellfish"
-              className="w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-              rows="2"
-              maxLength="1000"
+              className="mt-1.5 w-full resize-y rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-gray-800 shadow-sm transition placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-100"
+              rows={2}
+              maxLength="500"
             />
-            <div className="text-xs text-gray-500 mt-1">{allergies.length}/1000 characters</div>
+            <div className="mt-1 text-right text-xs text-gray-400">{allergies.length}/500 characters</div>
           </div>
 
           {/* Current Medications */}
           <div className="md:col-span-2">
-            <label className="text-sm text-gray-600">Current Medications</label>
+            <label className="block text-sm font-semibold text-slate-700">Current medications</label>
             <textarea
               value={currentMedications}
-              onChange={(e) => setCurrentMedications(e.target.value.slice(0, 2000))}
+              onChange={(e) => setCurrentMedications(e.target.value.slice(0, 500))}
               placeholder="e.g., Metformin 500mg daily, Atorvastatin 20mg"
-              className="w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
-              rows="3"
-              maxLength="2000"
+              className="mt-1.5 w-full resize-y rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-gray-800 shadow-sm transition placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-100"
+              rows={3}
+              maxLength="500"
             />
-            <div className="text-xs text-gray-500 mt-1">{currentMedications.length}/2000 characters</div>
+            <div className="mt-1 text-right text-xs text-gray-400">{currentMedications.length}/500 characters</div>
           </div>
 
           {/* Emergency Contact Section */}
-          <div className="md:col-span-2 border-t pt-6">
-            <h2 className="text-lg font-semibold text-gray-800 mb-4">Emergency Contact</h2>
+          <div className="md:col-span-2 flex items-center gap-3 border-b border-slate-100 pb-3 pt-2">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+              <Phone size={17} />
+            </span>
+            <div>
+              <h2 className="font-bold text-gray-900">Emergency contact</h2>
+              <p className="text-xs text-gray-500">Someone we can reach if needed</p>
+            </div>
           </div>
 
           {/* Emergency Contact Name */}
           <div>
-            <label className="text-sm text-gray-600">Contact Name</label>
+            <label className="block text-sm font-semibold text-slate-700">Contact name</label>
             <input
               type="text"
               value={emergencyContact.name}
               onChange={(e) => setEmergencyContact({ ...emergencyContact, name: e.target.value })}
               placeholder="Full name"
-              className="w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-gray-800 shadow-sm transition placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-100"
             />
           </div>
 
           {/* Emergency Contact Relationship */}
           <div>
-            <label className="text-sm text-gray-600">Relationship</label>
+            <label className="block text-sm font-semibold text-slate-700">Relationship</label>
             <input
               type="text"
               value={emergencyContact.relationship}
               onChange={(e) => setEmergencyContact({ ...emergencyContact, relationship: e.target.value })}
               placeholder="e.g., Spouse, Parent, Sibling"
-              className="w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-gray-800 shadow-sm transition placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-100"
             />
           </div>
 
           {/* Emergency Contact Phone */}
           <div>
-            <label className="text-sm text-gray-600">Phone Number</label>
+            <label className="block text-sm font-semibold text-slate-700">Phone number</label>
             <input
-              type="text"
+              type="tel"
               value={emergencyContact.phone}
               onChange={(e) => { setEmergencyContact({ ...emergencyContact, phone: e.target.value }); setFieldErrors(p => ({...p, emergencyPhone:''})) }}
               placeholder="Phone number"
-              className={`w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none ${fieldErrors.emergencyPhone ? 'border-red-400' : 'border-gray-300'}`}
+              className={`mt-1.5 w-full rounded-xl border bg-white px-4 py-3 text-sm text-gray-800 shadow-sm transition focus:outline-none focus:ring-4 focus:ring-indigo-100 ${fieldErrors.emergencyPhone ? 'border-rose-400 focus:border-rose-400' : 'border-slate-200 focus:border-indigo-400'}`}
             />
             {fieldErrors.emergencyPhone && <p className="mt-1 text-xs text-red-500">{fieldErrors.emergencyPhone}</p>}
           </div>
 
           {/* Insurance Details Section */}
-          <div className="md:col-span-2 border-t pt-6">
-            <h2 className="text-lg font-semibold text-gray-800 mb-4">Insurance Details</h2>
+          <div className="md:col-span-2 flex items-center gap-3 border-b border-slate-100 pb-3 pt-2">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-50 text-cyan-700">
+              <CreditCard size={18} />
+            </span>
+            <div>
+              <h2 className="font-bold text-gray-900">Insurance details</h2>
+              <p className="text-xs text-gray-500">Optional information about your coverage</p>
+            </div>
           </div>
 
           {/* Insurance Provider */}
           <div>
-            <label className="text-sm text-gray-600">Insurance Provider</label>
+            <label className="block text-sm font-semibold text-slate-700">Insurance provider</label>
             <input
               type="text"
               value={insuranceDetails.provider}
               onChange={(e) => setInsuranceDetails({ ...insuranceDetails, provider: e.target.value })}
               placeholder="e.g., Blue Cross, Aetna"
-              className="w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-gray-800 shadow-sm transition placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-100"
             />
           </div>
 
           {/* Policy Number */}
           <div>
-            <label className="text-sm text-gray-600">Policy Number</label>
+            <label className="block text-sm font-semibold text-slate-700">Policy number</label>
             <input
               type="text"
               value={insuranceDetails.policyNumber}
               onChange={(e) => setInsuranceDetails({ ...insuranceDetails, policyNumber: e.target.value })}
               placeholder="Policy number"
-              className="w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-gray-800 shadow-sm transition placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-100"
             />
           </div>
 
           {/* Group Number */}
           <div>
-            <label className="text-sm text-gray-600">Group Number</label>
+            <label className="block text-sm font-semibold text-slate-700">Group number</label>
             <input
               type="text"
               value={insuranceDetails.groupNumber}
               onChange={(e) => setInsuranceDetails({ ...insuranceDetails, groupNumber: e.target.value })}
               placeholder="Group number"
-              className="w-full mt-1 p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"
+              className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-gray-800 shadow-sm transition placeholder:text-gray-400 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-100"
             />
           </div>
         </div>
 
-        {/* Back Button (same style as Book Appointment page) */}
-        <div className="mb-4 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => navigate("/patient/dashboard")}
-            className="flex items-center gap-2 text-blue-600 hover:text-blue-700 transition-colors"
-          >
-            <span aria-hidden>←</span>
-            <span className="text-sm font-medium">Back to Dashboard</span>
-          </button>
-        </div>
-
         {/* Preview Section */}
-        <div className="mb-6 border-t pt-6">
+        <div className="mx-4 mb-4 mt-1 border-t border-slate-100 pt-6 sm:mx-6 sm:mb-6 lg:mx-8">
           <button
             type="button"
             onClick={() => setShowPreview(!showPreview)}
-            className="flex items-center gap-2 px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300"
+            aria-expanded={showPreview}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:border-indigo-200 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
           >
             {showPreview ? <EyeOff size={18} /> : <Eye size={18} />}
             <span>{showPreview ? "Hide" : "Show"} Profile Preview</span>
           </button>
 
           {showPreview && (
-            <div className="mt-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
-              <h3 className="font-semibold text-gray-800 mb-4">Profile Preview</h3>
-              <div className="bg-white rounded p-4">
+            <div className="mt-4 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-4 sm:p-5">
+              <h3 className="mb-4 font-bold text-gray-900">Profile preview</h3>
+              <div className="rounded-xl border border-slate-100 bg-white p-4 sm:p-5">
                 {/* Profile Picture Preview */}
-                <div className="flex items-center gap-4 mb-6 pb-4 border-b">
+                <div className="mb-5 flex items-center gap-4 border-b border-slate-100 pb-4">
                   <img
                     src={uploadPreviewUrl || profilePic}
                     alt="Preview"
-                    className="w-20 h-20 rounded-full object-cover border border-gray-200"
+                    className="h-16 w-16 rounded-full border-2 border-white object-cover shadow-sm ring-1 ring-slate-200"
                   />
                   <div>
-                    <p className="text-sm text-gray-600">Name</p>
-                    <p className="font-semibold text-gray-900">{fullName || "-"}</p>
+                    <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Name</p>
+                    <p className="mt-1 font-semibold text-gray-900">{fullName || "-"}</p>
                   </div>
                 </div>
 
                 {/* Basic Info Grid */}
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6 pb-6 border-b">
-                  <div>
-                    <p className="text-xs text-gray-600 font-medium">Age</p>
-                    <p className="text-gray-900">{age || "-"}</p>
+                <div className="mb-5 grid grid-cols-2 gap-3 border-b border-slate-100 pb-5 sm:grid-cols-4">
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-xs font-medium text-gray-500">Age</p>
+                    <p className="mt-1 text-sm font-semibold text-gray-900">{age || "-"}</p>
                   </div>
-                  <div>
-                    <p className="text-xs text-gray-600 font-medium">Gender</p>
-                    <p className="text-gray-900 capitalize">{gender || "-"}</p>
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-xs font-medium text-gray-500">Gender</p>
+                    <p className="mt-1 text-sm font-semibold capitalize text-gray-900">{gender || "-"}</p>
                   </div>
-                  <div>
-                    <p className="text-xs text-gray-600 font-medium">Mobile</p>
-                    <p className="text-gray-900">{mobileNo || "-"}</p>
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-xs font-medium text-gray-500">Mobile</p>
+                    <p className="mt-1 break-words text-sm font-semibold text-gray-900">{mobileNo || "-"}</p>
                   </div>
-                  <div>
-                    <p className="text-xs text-gray-600 font-medium">Email</p>
-                    <p className="text-gray-900 text-sm">{emergencyContact.name ? "✓" : "—"}</p>
+                  <div className="rounded-xl bg-slate-50 p-3">
+                    <p className="text-xs font-medium text-gray-500">Emergency contact</p>
+                    <p className="mt-1 break-words text-sm font-semibold text-gray-900">{emergencyContact.name || "-"}</p>
                   </div>
                 </div>
 
@@ -582,20 +638,20 @@ const PatientProfile = () => {
                 <div className="space-y-4">
                   {medicalHistory && (
                     <div>
-                      <p className="text-xs text-gray-600 font-medium mb-1">Medical History</p>
-                      <p className="text-sm text-gray-700 bg-blue-50 p-2 rounded">{medicalHistory}</p>
+                      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">Medical history</p>
+                      <p className="whitespace-pre-wrap rounded-xl bg-indigo-50 p-3 text-sm leading-6 text-gray-700">{medicalHistory}</p>
                     </div>
                   )}
                   {allergies && (
                     <div>
-                      <p className="text-xs text-gray-600 font-medium mb-1">Allergies</p>
-                      <p className="text-sm text-red-700 bg-red-50 p-2 rounded">{allergies}</p>
+                      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">Allergies</p>
+                      <p className="whitespace-pre-wrap rounded-xl bg-rose-50 p-3 text-sm leading-6 text-rose-800">{allergies}</p>
                     </div>
                   )}
                   {currentMedications && (
                     <div>
-                      <p className="text-xs text-gray-600 font-medium mb-1">Current Medications</p>
-                      <p className="text-sm text-gray-700 bg-green-50 p-2 rounded">{currentMedications}</p>
+                      <p className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">Current medications</p>
+                      <p className="whitespace-pre-wrap rounded-xl bg-emerald-50 p-3 text-sm leading-6 text-gray-700">{currentMedications}</p>
                     </div>
                   )}
                 </div>
@@ -605,9 +661,9 @@ const PatientProfile = () => {
         </div>
 
         {/* Buttons */}
-        <div className="flex justify-end gap-4 mt-8">
+        <div className="mx-4 mb-4 mt-8 flex flex-col-reverse gap-3 border-t border-slate-100 pt-6 sm:mx-6 sm:mb-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end lg:mx-8">
           <button
-            className="px-5 py-2 rounded-lg border border-blue-200 text-blue-700 hover:bg-blue-50"
+            className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-gray-700 transition hover:border-indigo-200 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
             type="button"
             onClick={() => navigate("/change-password")}
           >
@@ -615,20 +671,21 @@ const PatientProfile = () => {
           </button>
 
           <button
-            className={`px-5 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 ${
-              saving ? "opacity-70 cursor-not-allowed" : ""
+            className={`inline-flex items-center justify-center gap-2 rounded-xl bg-linear-to-r from-indigo-600 to-cyan-500 px-5 py-3 text-sm font-semibold text-white shadow-md shadow-indigo-200 transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+              saving ? "cursor-not-allowed opacity-70" : ""
             }`}
             type="button"
             onClick={handleSave}
             disabled={saving}
           >
-            {saving ? "Saving..." : "Save Changes"}
+            <Save size={17} />
+            {saving ? "Saving..." : "Save changes"}
           </button>
 
 
           <button
-            className={`px-5 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 flex items-center gap-2 ${
-              isLoggingOut ? "opacity-70 cursor-not-allowed" : ""
+            className={`flex items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm font-semibold text-rose-700 transition hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 ${
+              isLoggingOut ? "cursor-not-allowed opacity-70" : ""
             }`}
             type="button"
             onClick={() => setShowLogoutModal(true)}
@@ -638,29 +695,32 @@ const PatientProfile = () => {
             Logout
           </button>
         </div>
+      </main>
       </div>
 
       {/* Logout Confirmation Modal */}
       {showLogoutModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg shadow-lg p-6 max-w-sm mx-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
+          <div role="dialog" aria-modal="true" aria-labelledby="logout-dialog-title" className="w-full max-w-sm rounded-3xl border border-white/60 bg-white p-6 shadow-2xl sm:p-7">
             <div className="flex items-center gap-3 mb-4">
-              <AlertTriangle className="text-red-600" size={24} />
-              <h2 className="text-lg font-semibold text-gray-800">Logout?</h2>
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+                <AlertTriangle size={21} />
+              </span>
+              <h2 id="logout-dialog-title" className="text-lg font-bold text-gray-900">Log out?</h2>
             </div>
-            <p className="text-gray-600 mb-6">Are you sure you want to logout? You'll need to login again to access your account.</p>
+            <p className="mb-6 text-sm leading-6 text-gray-600">Are you sure you want to log out? You'll need to sign in again to access your account.</p>
             <div className="flex gap-3 justify-end">
               <button
                 onClick={() => setShowLogoutModal(false)}
-                className="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 hover:bg-gray-50"
+                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
                 disabled={isLoggingOut}
               >
                 Cancel
               </button>
               <button
                 onClick={handleLogout}
-                className={`px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700 flex items-center gap-2 ${
-                  isLoggingOut ? "opacity-70 cursor-not-allowed" : ""
+                className={`flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 ${
+                  isLoggingOut ? "cursor-not-allowed opacity-70" : ""
                 }`}
                 disabled={isLoggingOut}
               >

@@ -15,10 +15,17 @@ import {
 import { protect } from "../middlewares/auth.middleware.js";
 import { authorizeRoles } from "../middlewares/role.middleware.js";
 import {
+  validateAdminListQuery,
+  validateAdminUserId,
+  validateDoctorApprovalAction,
   validateDoctorOtpVerificationInput,
   validateDoctorRegistrationInput,
 } from "../middlewares/validationMiddleware.js";
-import { authenticatedApiRateLimiter } from "../middlewares/authRateLimit.middleware.js";
+import {
+  authenticatedApiRateLimiter,
+  otpRequestRateLimiter,
+  otpVerificationRateLimiter,
+} from "../middlewares/authRateLimit.middleware.js";
 
 const router = express.Router();
 
@@ -29,6 +36,7 @@ router.post(
   "/register-doctor",
   protect,
   authenticatedApiRateLimiter,
+  otpRequestRateLimiter,
   authorizeRoles("admin"),
   validateDoctorRegistrationInput,
   registerDoctor
@@ -38,6 +46,7 @@ router.post(
   "/verify-doctor-otp",
   protect,
   authenticatedApiRateLimiter,
+  otpVerificationRateLimiter,
   authorizeRoles("admin"),
   validateDoctorOtpVerificationInput,
   verifyDoctorOtp
@@ -50,6 +59,7 @@ router.get(
   protect,
   authenticatedApiRateLimiter,
   authorizeRoles("admin"),
+  validateAdminListQuery,
   getAllUsers
 );
 
@@ -59,6 +69,7 @@ router.get(
   protect,
   authenticatedApiRateLimiter,
   authorizeRoles("admin"),
+  validateAdminListQuery,
   getAllDoctors
 );
 
@@ -68,6 +79,7 @@ router.delete(
   protect,
   authenticatedApiRateLimiter,
   authorizeRoles("admin"),
+  validateAdminUserId,
   deleteUser
 );
 
@@ -77,6 +89,7 @@ router.patch(
   protect,
   authenticatedApiRateLimiter,
   authorizeRoles("admin"),
+  validateDoctorApprovalAction,
   updateDoctorApprovalStatus
 );
 

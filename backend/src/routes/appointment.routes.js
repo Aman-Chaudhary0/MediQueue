@@ -26,6 +26,7 @@ import { authenticatedApiRateLimiter } from "../middlewares/authRateLimit.middle
 import {
   validateAppointmentBookingInput,
   validateAvailableSlotsQuery,
+  validateConsultationInput,
   validateRescheduleInput,
   validateReviewInput,
 } from "../middlewares/validationMiddleware.js";
@@ -128,6 +129,7 @@ router.put(
 router.put(
   "/:appointmentId/consultation-notes",
   protect, authenticatedApiRateLimiter, authorizeRoles("doctor"),
+  validateConsultationInput,
   addConsultationNotes
 );
 

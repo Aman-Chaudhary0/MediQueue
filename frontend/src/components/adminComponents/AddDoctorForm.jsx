@@ -18,6 +18,7 @@ const AddDoctorForm = ({ isOpen, onClose, onSuccess }) => {
   const [success, setSuccess] = useState('')
   const [pendingEmail, setPendingEmail] = useState('')
   const [otpOpen, setOtpOpen] = useState(false)
+  const [developmentOtp, setDevelopmentOtp] = useState('')
   const [otpValue, setOtpValue] = useState('')
   const [otpLoading, setOtpLoading] = useState(false)
   const [otpError, setOtpError] = useState('')
@@ -30,6 +31,7 @@ const AddDoctorForm = ({ isOpen, onClose, onSuccess }) => {
     setTouched({ name: false, email: false, password: false })
     setLoading(false); setError(''); setSuccess('')
     setPendingEmail(''); setOtpOpen(false); setOtpValue('')
+    setDevelopmentOtp('')
     setOtpLoading(false); setOtpError(''); setOtpSuccess('')
     setEmailVerified(false)
   }
@@ -61,9 +63,16 @@ const AddDoctorForm = ({ isOpen, onClose, onSuccess }) => {
     try {
       const response = await authService.registerDoctor(formData.name, formData.email, formData.password)
       if (response.success) {
-        setSuccess('OTP sent to doctor email. Enter it below to complete registration.')
+        const otp = response?.otp ? String(response.otp) : ''
+        const deliveryFailed = response.notificationStatus === 'failed' && !otp
+        const message = response.message || 'Check the doctor email for the OTP.'
+        setError(deliveryFailed ? message : '')
+        setSuccess(otp
+          ? 'Use the development code below to complete registration; email delivery is not required.'
+          : deliveryFailed ? '' : message)
         setPendingEmail(response?.pendingDoctor?.email || formData.email)
-        setOtpValue(''); setOtpError(''); setOtpSuccess('')
+        setDevelopmentOtp(otp)
+        setOtpValue(otp); setOtpError(''); setOtpSuccess('')
         setOtpOpen(true)
       }
     } catch (err) {
@@ -188,13 +197,25 @@ const AddDoctorForm = ({ isOpen, onClose, onSuccess }) => {
               <div>
                 <h3 className="text-xl font-bold">Verify Doctor OTP</h3>
                 <p className="mt-1 text-sm text-gray-600">
-                  Enter the OTP sent to <span className="font-semibold">{pendingEmail}</span>
+                  {developmentOtp
+                    ? 'Use the development code below to verify this doctor.'
+                    : <>Enter the OTP sent to <span className="font-semibold">{pendingEmail}</span>. If it does not arrive, close this dialog and resend the invitation.</>}
                 </p>
               </div>
               <button type="button" onClick={() => { if (!otpLoading) setOtpOpen(false) }} className="text-gray-500 hover:text-gray-800">✕</button>
             </div>
 
+            {developmentOtp && (
+              <div role="status" className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-amber-800">Development test code</p>
+                <p className="mt-1 font-mono text-xl font-bold tracking-[0.3em] text-amber-950">{developmentOtp}</p>
+              </div>
+            )}
+
             <form className="mt-4 space-y-3" onSubmit={handleVerifyOtp} noValidate>
+              {error && (
+                <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{error}</div>
+              )}
               {otpError && (
                 <div className="rounded-md border border-red-400 bg-red-100 p-3 text-sm text-red-700">{otpError}</div>
               )}
@@ -216,6 +237,16 @@ const AddDoctorForm = ({ isOpen, onClose, onSuccess }) => {
               >
                 {otpLoading ? 'Verifying...' : 'Verify OTP'}
               </button>
+              {!developmentOtp && (
+                <button
+                  type="button"
+                  onClick={handleSendOtp}
+                  disabled={loading || otpLoading}
+                  className="w-full rounded-md border border-blue-200 px-4 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {loading ? 'Sending OTP...' : 'Resend OTP'}
+                </button>
+              )}
             </form>
           </div>
         </div>

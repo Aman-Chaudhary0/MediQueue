@@ -52,20 +52,10 @@ const Navbar = () => {
 
                 {/* Desktop Menu */}
                 <ul className='hidden lg:flex items-center gap-6 rounded-full border border-white/70 bg-white/70 px-5 py-3 shadow-sm backdrop-blur'>
-                    <li
-                        onClick={() => navigate('/')}
-                        className='text-sm font-medium text-gray-600 hover:text-indigo-700 cursor-pointer transition-colors'
-                    >
-                        Home
-                    </li>
-                    <li className='text-sm font-medium text-gray-600 hover:text-indigo-700 cursor-pointer transition-colors'>How it Works</li>
-                    <li className='text-sm font-medium text-gray-600 hover:text-indigo-700 cursor-pointer transition-colors'>Features</li>
-                    <li
-                        onClick={() => navigate('/contact-us')}
-                        className='text-sm font-medium text-gray-600 hover:text-indigo-700 cursor-pointer transition-colors'
-                    >
-                        Contact Us
-                    </li>
+                    <li><a href='/' className='text-sm font-medium text-gray-600 transition-colors hover:text-indigo-700'>Home</a></li>
+                    <li><a href='/#how-it-works' className='text-sm font-medium text-gray-600 transition-colors hover:text-indigo-700'>How it Works</a></li>
+                    <li><a href='/#features' className='text-sm font-medium text-gray-600 transition-colors hover:text-indigo-700'>Features</a></li>
+                    <li><a href='/contact-us' className='text-sm font-medium text-gray-600 transition-colors hover:text-indigo-700'>Contact Us</a></li>
                 </ul>
 
                 {/* Desktop Buttons */}
@@ -117,20 +107,10 @@ const Navbar = () => {
                 <div className='lg:hidden border-t border-white/60 bg-white/90 backdrop-blur-xl'>
                     <div className='mq-page-shell py-4'>
                     <ul className='flex flex-col rounded-2xl border border-gray-100 bg-white p-3 shadow-sm'>
-                        <li
-                            onClick={() => navigate('/')}
-                            className='rounded-xl px-3 py-3 text-sm font-medium text-gray-700 transition hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer'
-                        >
-                            Home
-                        </li>
-                        <li className='rounded-xl px-3 py-3 text-sm font-medium text-gray-700 transition hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer'>How it Works</li>
-                        <li className='rounded-xl px-3 py-3 text-sm font-medium text-gray-700 transition hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer'>Features</li>
-                        <li
-                            onClick={() => navigate('/contact-us')}
-                            className='rounded-xl px-3 py-3 text-sm font-medium text-gray-700 transition hover:bg-indigo-50 hover:text-indigo-700 cursor-pointer'
-                        >
-                            Contact Us
-                        </li>
+                        <li><a href='/' onClick={() => setIsOpen(false)} className='block rounded-xl px-3 py-3 text-sm font-medium text-gray-700 transition hover:bg-indigo-50 hover:text-indigo-700'>Home</a></li>
+                        <li><a href='/#how-it-works' onClick={() => setIsOpen(false)} className='block rounded-xl px-3 py-3 text-sm font-medium text-gray-700 transition hover:bg-indigo-50 hover:text-indigo-700'>How it Works</a></li>
+                        <li><a href='/#features' onClick={() => setIsOpen(false)} className='block rounded-xl px-3 py-3 text-sm font-medium text-gray-700 transition hover:bg-indigo-50 hover:text-indigo-700'>Features</a></li>
+                        <li><a href='/contact-us' onClick={() => setIsOpen(false)} className='block rounded-xl px-3 py-3 text-sm font-medium text-gray-700 transition hover:bg-indigo-50 hover:text-indigo-700'>Contact Us</a></li>
                     </ul>
 
                     <div className='mt-3 flex flex-col gap-2 rounded-2xl border border-gray-100 bg-white p-3 shadow-sm'>

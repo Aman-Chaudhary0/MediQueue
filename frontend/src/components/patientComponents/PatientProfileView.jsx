@@ -1,6 +1,23 @@
 import React from "react";
 import { AlertCircle, Mail, Phone, User, MapPin, Shield, Pill, AlertTriangle, FileText } from "lucide-react";
 
+const Section = ({ title, icon, children }) => (
+  <div className="mb-6">
+    <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-200">
+      {React.createElement(icon, { size: 20, className: "text-blue-600" })}
+      <h3 className="text-lg font-semibold text-gray-800">{title}</h3>
+    </div>
+    {children}
+  </div>
+);
+
+const InfoField = ({ label, value }) => (
+  <div className="bg-gray-50 rounded p-3 mb-2">
+    <p className="text-xs text-gray-600 font-medium uppercase">{label}</p>
+    <p className="text-gray-900 mt-1">{value || "-"}</p>
+  </div>
+);
+
 /**
  * PatientProfileView Component
  * Displays complete patient profile information in a read-only format
@@ -21,23 +38,6 @@ const PatientProfileView = ({ patient, compact = false, className = "" }) => {
       </div>
     );
   }
-
-  const Section = ({ title, icon: Icon, children }) => (
-    <div className="mb-6">
-      <div className="flex items-center gap-2 mb-3 pb-2 border-b border-gray-200">
-        <Icon size={20} className="text-blue-600" />
-        <h3 className="text-lg font-semibold text-gray-800">{title}</h3>
-      </div>
-      {children}
-    </div>
-  );
-
-  const InfoField = ({ label, value }) => (
-    <div className="bg-gray-50 rounded p-3 mb-2">
-      <p className="text-xs text-gray-600 font-medium uppercase">{label}</p>
-      <p className="text-gray-900 mt-1">{value || "-"}</p>
-    </div>
-  );
 
   if (compact) {
     return (

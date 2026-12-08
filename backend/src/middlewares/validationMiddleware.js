@@ -108,8 +108,26 @@ const ensureObjectId = (value, message) => {
 };
 
 const ensureFutureOrTodayDate = (value, message = "Appointment date cannot be in the past") => {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) {
+  const dateOnlyMatch = typeof value === "string"
+    ? value.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/)
+    : null;
+  let date;
+
+  if (dateOnlyMatch) {
+    const [, year, month, day] = dateOnlyMatch;
+    date = new Date(Number(year), Number(month) - 1, Number(day));
+    if (
+      date.getFullYear() !== Number(year) ||
+      date.getMonth() !== Number(month) - 1 ||
+      date.getDate() !== Number(day)
+    ) {
+      date = null;
+    }
+  } else {
+    date = new Date(value);
+  }
+
+  if (!date || Number.isNaN(date.getTime())) {
     throw new ValidationError("Invalid appointment date");
   }
 
@@ -189,6 +207,9 @@ export const validateChangePasswordInput = runValidation((req) => {
 
 export const validateDoctorRegistrationInput = runValidation((req) => {
   ensureRequiredString(req.body.name, "Name is required");
+  if (req.body.name.trim().length > 100) {
+    throw new ValidationError("Name cannot exceed 100 characters");
+  }
   ensureRequiredString(req.body.email, "Email is required");
   ensureEmail(req.body.email);
   ensureRequiredString(req.body.password, "Password is required");
@@ -201,6 +222,71 @@ export const validateDoctorOtpVerificationInput = runValidation((req) => {
 
   if (!OTP_REGEX.test(getTrimmedString(req.body.otp))) {
     throw new ValidationError("OTP must contain 4 to 8 digits");
+  }
+});
+
+export const validateAdminListQuery = runValidation((req) => {
+  const allowedFields = new Set(["page", "limit", "search"]);
+  for (const field of Object.keys(req.query)) {
+    if (!allowedFields.has(field)) {
+      throw new ValidationError(`Unsupported list query field: ${field}`);
+    }
+  }
+
+  for (const field of ["page", "limit"]) {
+    const value = req.query[field];
+    if (typeof value !== "undefined" && !/^[1-9]\d*$/.test(String(value))) {
+      throw new ValidationError(`${field} must be a positive integer`);
+    }
+  }
+
+  if (typeof req.query.page !== "undefined" && Number(req.query.page) > 10000) {
+    throw new ValidationError("page cannot exceed 10000");
+  }
+
+  if (typeof req.query.limit !== "undefined" && Number(req.query.limit) > 100) {
+    throw new ValidationError("limit cannot exceed 100");
+  }
+
+  if (
+    typeof req.query.search !== "undefined" &&
+    (typeof req.query.search !== "string" || req.query.search.length > 100)
+  ) {
+    throw new ValidationError("search must be text no longer than 100 characters");
+  }
+});
+
+export const validateDoctorApprovalAction = runValidation((req) => {
+  ensureObjectId(req.params.doctorId, "Invalid doctorId");
+  const allowedFields = new Set(["action"]);
+  for (const field of Object.keys(req.body || {})) {
+    if (!allowedFields.has(field)) {
+      throw new ValidationError(`Unsupported doctor approval field: ${field}`);
+    }
+  }
+  if (!["approve", "reject", "suspend", "deactivate", "reactivate"].includes(req.body?.action)) {
+    throw new ValidationError("Invalid doctor action");
+  }
+});
+
+export const validateAdminUserId = runValidation((req) => {
+  ensureObjectId(req.params.userId, "Invalid userId");
+});
+
+export const validateDoctorIdParam = runValidation((req) => {
+  ensureObjectId(req.params.doctorId, "Invalid doctorId");
+});
+
+export const validateDoctorStatusInput = runValidation((req) => {
+  ensureObjectId(req.params.doctorId, "Invalid doctorId");
+  const allowedFields = new Set(["status"]);
+  for (const field of Object.keys(req.body || {})) {
+    if (!allowedFields.has(field)) {
+      throw new ValidationError(`Unsupported doctor status field: ${field}`);
+    }
+  }
+  if (!["active", "inactive", "on-leave"].includes(req.body?.status)) {
+    throw new ValidationError("Invalid doctor status");
   }
 });
 
@@ -227,6 +313,18 @@ export const validateAppointmentBookingInput = runValidation((req) => {
   ensureFutureOrTodayDate(req.body.appointmentDate);
   ensureRequiredString(req.body.startTime, "startTime is required");
   ensureRequiredString(req.body.endTime, "endTime is required");
+
+  const timePattern = /^(?:0?[1-9]|1[0-2]):[0-5]\d\s(?:AM|PM)$/i;
+  if (!timePattern.test(req.body.startTime) || !timePattern.test(req.body.endTime)) {
+    throw new ValidationError("Appointment times must use a valid 12-hour time format");
+  }
+
+  if (req.body.reason !== undefined && (typeof req.body.reason !== "string" || req.body.reason.length > 500)) {
+    throw new ValidationError("Reason must be a text field not exceeding 500 characters");
+  }
+  if (req.body.notes !== undefined && (typeof req.body.notes !== "string" || req.body.notes.length > 1000)) {
+    throw new ValidationError("Notes must be a text field not exceeding 1000 characters");
+  }
 });
 
 export const validateDoctorProfileInput = runValidation((req) => {
@@ -248,6 +346,16 @@ export const validateDoctorProfileInput = runValidation((req) => {
 });
 
 export const validatePatientProfileInput = runValidation((req) => {
+  if (typeof req.body.fullname !== "undefined") {
+    if (
+      typeof req.body.fullname !== "string" ||
+      req.body.fullname.trim().length < 2 ||
+      req.body.fullname.trim().length > 100
+    ) {
+      throw new ValidationError("Name must be between 2 and 100 characters");
+    }
+  }
+
   // Validate phone number (both mobileNo and mobileno variations)
   if (typeof req.body.mobileNo !== "undefined") {
     ensurePhoneNumber(req.body.mobileNo);
@@ -260,9 +368,13 @@ export const validatePatientProfileInput = runValidation((req) => {
   // Validate age
   if (typeof req.body.age !== "undefined" && req.body.age !== "") {
     const age = Number(req.body.age);
-    if (isNaN(age) || age < 0 || age > 150) {
+    if (!Number.isFinite(age) || age < 0 || age > 150) {
       throw new ValidationError("Age must be a valid number between 0 and 150");
     }
+  }
+
+  if (typeof req.body.gender !== "undefined" && !["male", "female", "other"].includes(req.body.gender)) {
+    throw new ValidationError("Gender must be male, female, or other");
   }
 
   // Validate medical history (optional string)
@@ -280,8 +392,8 @@ export const validatePatientProfileInput = runValidation((req) => {
     if (typeof req.body.allergies !== "string") {
       throw new ValidationError("Allergies must be a text field");
     }
-    if (req.body.allergies.length > 1000) {
-      throw new ValidationError("Allergies cannot exceed 1000 characters");
+    if (req.body.allergies.length > 500) {
+      throw new ValidationError("Allergies cannot exceed 500 characters");
     }
   }
 
@@ -290,8 +402,8 @@ export const validatePatientProfileInput = runValidation((req) => {
     if (typeof req.body.currentMedications !== "string") {
       throw new ValidationError("Current medications must be a text field");
     }
-    if (req.body.currentMedications.length > 2000) {
-      throw new ValidationError("Current medications cannot exceed 2000 characters");
+    if (req.body.currentMedications.length > 500) {
+      throw new ValidationError("Current medications cannot exceed 500 characters");
     }
   }
 
@@ -310,7 +422,7 @@ export const validatePatientProfileInput = runValidation((req) => {
       emergencyContactObj = req.body.emergencyContact;
     }
 
-    if (typeof emergencyContactObj !== "object") {
+    if (!emergencyContactObj || typeof emergencyContactObj !== "object" || Array.isArray(emergencyContactObj)) {
       throw new ValidationError("Emergency contact must be an object");
     }
 
@@ -332,6 +444,7 @@ export const validatePatientProfileInput = runValidation((req) => {
     if (emergencyContactObj.phone !== undefined && emergencyContactObj.phone !== "") {
       ensurePhoneNumber(emergencyContactObj.phone, "Emergency contact phone number is invalid");
     }
+    req.body.emergencyContact = emergencyContactObj;
   }
 
   // Validate insurance details (optional object)
@@ -349,7 +462,7 @@ export const validatePatientProfileInput = runValidation((req) => {
       insuranceObj = req.body.insuranceDetails;
     }
 
-    if (typeof insuranceObj !== "object") {
+    if (!insuranceObj || typeof insuranceObj !== "object" || Array.isArray(insuranceObj)) {
       throw new ValidationError("Insurance details must be an object");
     }
 
@@ -373,6 +486,7 @@ export const validatePatientProfileInput = runValidation((req) => {
         throw new ValidationError("Group number must not exceed 50 characters");
       }
     }
+    req.body.insuranceDetails = insuranceObj;
   }
 });
 
@@ -385,10 +499,111 @@ export const validateRescheduleInput = runValidation((req) => {
 
 export const validateReviewInput = runValidation((req) => {
   const rating = Number(req.body.rating);
-  if (!req.body.rating || isNaN(rating) || rating < 1 || rating > 5) {
-    throw new ValidationError("Rating must be a number between 1 and 5");
+  if (!req.body.rating || !Number.isInteger(rating) || rating < 1 || rating > 5) {
+    throw new ValidationError("Rating must be an integer between 1 and 5");
   }
-  if (req.body.review !== undefined && String(req.body.review).length > 1000) {
+  req.body.rating = rating;
+  if (req.body.review !== undefined && typeof req.body.review !== "string") {
+    throw new ValidationError("Review must be a text field");
+  }
+  if (req.body.review !== undefined && req.body.review.length > 1000) {
     throw new ValidationError("Review cannot exceed 1000 characters");
+  }
+});
+
+export const validateConsultationInput = runValidation((req) => {
+  const allowedFields = new Set([
+    "consultationNotes",
+    "diagnosis",
+    "prescription",
+    "prescribedMedications",
+    "followUpRequired",
+    "followUpNotes",
+  ]);
+  const body = req.body;
+
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new ValidationError("Consultation details must be an object");
+  }
+
+  for (const field of Object.keys(body)) {
+    if (!allowedFields.has(field)) {
+      throw new ValidationError(`Unsupported consultation field: ${field}`);
+    }
+  }
+
+  const textFields = {
+    consultationNotes: 2000,
+    diagnosis: 1000,
+    prescription: 2000,
+    followUpNotes: 1000,
+  };
+  let hasClinicalContent = false;
+
+  for (const [field, maxLength] of Object.entries(textFields)) {
+    if (typeof body[field] === "undefined") continue;
+    if (typeof body[field] !== "string") {
+      throw new ValidationError(`${field} must be a text field`);
+    }
+
+    body[field] = body[field].trim();
+    if (body[field].length > maxLength) {
+      throw new ValidationError(`${field} cannot exceed ${maxLength} characters`);
+    }
+    if (["consultationNotes", "diagnosis", "prescription"].includes(field) && body[field]) {
+      hasClinicalContent = true;
+    }
+  }
+
+  if (typeof body.followUpRequired !== "undefined" && typeof body.followUpRequired !== "boolean") {
+    throw new ValidationError("followUpRequired must be a boolean");
+  }
+
+  if (typeof body.prescribedMedications !== "undefined") {
+    if (!Array.isArray(body.prescribedMedications) || body.prescribedMedications.length > 20) {
+      throw new ValidationError("prescribedMedications must be a list of no more than 20 items");
+    }
+
+    const medicationFields = {
+      medicationName: 200,
+      dosage: 100,
+      frequency: 100,
+      duration: 100,
+      instructions: 500,
+    };
+
+    body.prescribedMedications = body.prescribedMedications.map((medication) => {
+      if (!medication || typeof medication !== "object" || Array.isArray(medication)) {
+        throw new ValidationError("Each prescribed medication must be an object");
+      }
+
+      for (const field of Object.keys(medication)) {
+        if (!Object.prototype.hasOwnProperty.call(medicationFields, field)) {
+          throw new ValidationError(`Unsupported prescribed medication field: ${field}`);
+        }
+      }
+
+      const normalized = {};
+      for (const [field, maxLength] of Object.entries(medicationFields)) {
+        const value = medication[field];
+        if (field === "instructions" && typeof value === "undefined") continue;
+        if (typeof value !== "string" || (field !== "instructions" && !value.trim())) {
+          throw new ValidationError(`${field} is required for each prescribed medication`);
+        }
+        normalized[field] = value.trim();
+        if (normalized[field].length > maxLength) {
+          throw new ValidationError(`${field} cannot exceed ${maxLength} characters`);
+        }
+      }
+      return normalized;
+    });
+
+    if (body.prescribedMedications.length > 0) {
+      hasClinicalContent = true;
+    }
+  }
+
+  if (!hasClinicalContent) {
+    throw new ValidationError("Add consultation notes, a diagnosis, or prescription details");
   }
 });

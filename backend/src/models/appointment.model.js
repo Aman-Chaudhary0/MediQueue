@@ -1,5 +1,41 @@
 import mongoose from "mongoose";
 
+const prescribedMedicationSchema = new mongoose.Schema(
+  {
+    medicationName: {
+      type: String,
+      required: [true, "Medication name is required"],
+      trim: true,
+      maxlength: [200, "Medication name cannot exceed 200 characters"],
+    },
+    dosage: {
+      type: String,
+      required: [true, "Dosage is required"],
+      trim: true,
+      maxlength: [100, "Dosage cannot exceed 100 characters"],
+    },
+    frequency: {
+      type: String,
+      required: [true, "Frequency is required"],
+      trim: true,
+      maxlength: [100, "Frequency cannot exceed 100 characters"],
+    },
+    duration: {
+      type: String,
+      required: [true, "Duration is required"],
+      trim: true,
+      maxlength: [100, "Duration cannot exceed 100 characters"],
+    },
+    instructions: {
+      type: String,
+      trim: true,
+      default: "",
+      maxlength: [500, "Medication instructions cannot exceed 500 characters"],
+    },
+  },
+  { _id: false }
+);
+
 const appointmentSchema = new mongoose.Schema(
   {
     patient: {
@@ -63,6 +99,11 @@ const appointmentSchema = new mongoose.Schema(
       default: null,
     },
 
+    slotReserved: {
+      type: Boolean,
+      default: false,
+    },
+
     // Cancellation
     cancelledAt: {
       type: Date,
@@ -92,6 +133,11 @@ const appointmentSchema = new mongoose.Schema(
       ref: "Appointment",
       default: null,
     },
+    rescheduledTo: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Appointment",
+      default: null,
+    },
     rescheduledAt: {
       type: Date,
       default: null,
@@ -112,12 +158,20 @@ const appointmentSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    reminderSendingAt: {
+      type: Date,
+      default: null,
+    },
 
     // Rating & Review (patient submits after completion)
     rating: {
       type: Number,
       min: [1, "Rating must be at least 1"],
       max: [5, "Rating cannot exceed 5"],
+      validate: {
+        validator: (value) => value === null || Number.isInteger(value),
+        message: "Rating must be an integer",
+      },
       default: null,
     },
     review: {
@@ -153,6 +207,11 @@ const appointmentSchema = new mongoose.Schema(
       maxlength: [2000, "Prescription cannot exceed 2000 characters"],
     },
 
+    prescribedMedications: {
+      type: [prescribedMedicationSchema],
+      default: [],
+    },
+
     followUpRequired: {
       type: Boolean,
       default: false,
@@ -170,6 +229,22 @@ const appointmentSchema = new mongoose.Schema(
 
 appointmentSchema.index({ doctor: 1, appointmentDate: 1 });
 appointmentSchema.index({ patient: 1, appointmentDate: -1 });
+appointmentSchema.index(
+  { doctor: 1, appointmentDate: 1, startTime: 1 },
+  {
+    name: "unique_reserved_doctor_slot",
+    unique: true,
+    partialFilterExpression: { slotReserved: true },
+  }
+);
+appointmentSchema.index(
+  { doctor: 1, appointmentDate: 1, tokenNumber: 1 },
+  {
+    name: "unique_reserved_daily_token",
+    unique: true,
+    partialFilterExpression: { slotReserved: true },
+  }
+);
 
 const Appointment = mongoose.model("Appointment", appointmentSchema);
 

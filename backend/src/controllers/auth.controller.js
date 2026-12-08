@@ -10,7 +10,13 @@ import {
 } from "../utils/generateToken.js";
 import { sendMail } from "../utils/email.js";
 import OtpRegistration from "../models/otp.model.js";
-import { compareOtp, generateNumericOtp, hashOtp, isValidEmail } from "../utils/otp.js";
+import {
+  generateNumericOtp,
+  hashOtp,
+  isValidEmail,
+  shouldExposeDevelopmentOtp,
+} from "../utils/otp.js";
+import { consumeOtp } from "../utils/otpRegistration.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import {
   ConflictError,
@@ -22,14 +28,18 @@ import { hashPassword, verifyPassword } from "../utils/password.js";
 const MAX_FAILED_LOGIN_ATTEMPTS = 5;
 const LOGIN_LOCK_WINDOW_MS = 15 * 60 * 1000;
 const SUSPICIOUS_ACTIVITY_LOCK_WINDOW_MS = 30 * 60 * 1000;
+const LOGIN_LOCKOUT_ENABLED = process.env.NODE_ENV !== "development";
 const PASSWORD_RESET_TOKEN_TTL_MS = 15 * 60 * 1000;
 const ACCESS_TOKEN_COOKIE_MAX_AGE_MS = 15 * 60 * 1000;
 const REFRESH_TOKEN_COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const REFRESH_CONCURRENCY_GRACE_MS = 5000;
 
 const hashToken = (token) => crypto.createHash("sha256").update(token).digest("hex");
 
 const getPasswordResetUrl = (token) => {
-  const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+  const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:5173")
+    .split(",")[0]
+    .trim();
   return `${frontendUrl.replace(/\/$/, "")}/reset-password?token=${token}`;
 };
 
@@ -85,6 +95,9 @@ const persistRefreshToken = async (userId, refreshToken) => {
         refreshTokenHash: hashToken(refreshToken),
         refreshTokenExpiresAt: new Date(Date.now() + REFRESH_TOKEN_COOKIE_MAX_AGE_MS),
       },
+      $unset: {
+        refreshTokenRotatedAt: 1,
+      },
     }
   );
 };
@@ -96,6 +109,10 @@ const clearRefreshSession = async (userId) => {
       $unset: {
         refreshTokenHash: 1,
         refreshTokenExpiresAt: 1,
+        refreshTokenRotatedAt: 1,
+      },
+      $inc: {
+        tokenVersion: 1,
       },
     }
   );
@@ -110,18 +127,21 @@ const lockAccountForSuspiciousActivity = async (userId) => {
       },
       $inc: {
         suspiciousActivityCount: 1,
+        tokenVersion: 1,
       },
       $unset: {
         refreshTokenHash: 1,
         refreshTokenExpiresAt: 1,
+        refreshTokenRotatedAt: 1,
       },
     }
   );
 };
 
 const issueAuthTokens = async (userId, res) => {
-
-  const accessToken = generateAccessToken(userId);
+  const user = await User.findById(userId).select("tokenVersion");
+  if (!user) throw new UnauthorizedError("User not found");
+  const accessToken = generateAccessToken(userId, user.tokenVersion);
 
   const refreshToken = generateRefreshToken(userId);
 
@@ -130,8 +150,32 @@ const issueAuthTokens = async (userId, res) => {
   setAccessTokenCookie(res, accessToken);
 
   setRefreshTokenCookie(res, refreshToken);
+};
 
-  return { accessToken, refreshToken };
+const rotateRefreshToken = async (userId, previousRefreshToken, tokenVersion, res) => {
+  const rotatedAt = new Date();
+  const accessToken = generateAccessToken(userId, tokenVersion);
+  const refreshToken = generateRefreshToken(userId);
+  const result = await User.updateOne(
+    {
+      _id: userId,
+      refreshTokenHash: hashToken(previousRefreshToken),
+      refreshTokenExpiresAt: { $gt: rotatedAt },
+    },
+    {
+      $set: {
+        refreshTokenHash: hashToken(refreshToken),
+        refreshTokenExpiresAt: new Date(rotatedAt.getTime() + REFRESH_TOKEN_COOKIE_MAX_AGE_MS),
+        refreshTokenRotatedAt: rotatedAt,
+      },
+    }
+  );
+
+  if (result.matchedCount !== 1) return null;
+
+  setAccessTokenCookie(res, accessToken);
+  setRefreshTokenCookie(res, refreshToken);
+  return true;
 };
 
 const resetLoginLock = async (userId) => {
@@ -220,6 +264,7 @@ export const register = asyncHandler(async (req, res) => {
       name,
       passwordHash,
       role: "patient",
+      failedAttempts: 0,
       expiresAt,
     },
     { upsert: true, new: true }
@@ -227,7 +272,6 @@ export const register = asyncHandler(async (req, res) => {
 
   // Send OTP email - blocking to catch errors
   try {
-    console.log(`Sending OTP to ${normalizedEmail}...`);
     await sendMail({
       to: normalizedEmail,
       subject: "Your MediQueue OTP",
@@ -240,9 +284,8 @@ export const register = asyncHandler(async (req, res) => {
           <p style="color: #666; font-size: 12px;">— MediQueue Team</p>
         `,
     });
-    console.log(`✓ OTP email sent successfully to ${normalizedEmail}`);
   } catch (emailError) {
-    console.error(`✗ Email sending failed for ${email}:`, emailError);
+    console.error("Registration email delivery failed");
     throw emailError;
   }
 
@@ -252,8 +295,7 @@ export const register = asyncHandler(async (req, res) => {
     email,
   };
 
-  // In development, include OTP for testing (remove in production)
-  if (process.env.NODE_ENV !== "production") {
+  if (shouldExposeDevelopmentOtp()) {
     response.otp = otp;
   }
 
@@ -266,50 +308,37 @@ export const register = asyncHandler(async (req, res) => {
 export const login = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
 
-  console.log("\n📍 Login attempt for:", email);
-
   // check user
   const user = await User.findOne({ email });
 
   if (!user) {
-    console.error("✗ User not found:", email);
     throw new UnauthorizedError("Invalid credentials");
   }
 
-  console.log("✓ User found:", user.email, "| Role:", user.role);
-
-  if (isAccountLocked(user)) {
-    console.error("✗ Account locked:", email);
+  if (LOGIN_LOCKOUT_ENABLED && isAccountLocked(user)) {
     throw new UnauthorizedError("Account is temporarily locked due to repeated failed login attempts. Please try again later.");
   }
 
   // compare password
-  console.log("Comparing passwords...");
   const isMatch = await verifyPassword(password, user.password);
 
   if (!isMatch) {
-    console.error("✗ Password mismatch for:", email);
-    await registerFailedLoginAttempt(user);
+    if (LOGIN_LOCKOUT_ENABLED) {
+      await registerFailedLoginAttempt(user);
+    }
     throw new UnauthorizedError("Invalid credentials");
   }
-
-  console.log("✓ Password verified");
 
   if (user.failedLoginAttempts || user.lockUntil) {
     await resetLoginLock(user._id);
   }
 
   // Generate access and refresh tokens
-  console.log("✓ Generating tokens...");
-  const { accessToken, refreshToken } = await issueAuthTokens(user._id, res);
-
-  console.log("✓ Login successful for:", email);
+  await issueAuthTokens(user._id, res);
 
   res.status(200).json({
     success: true,
     message: "Login successful",
-    accessToken,
-    refreshToken,
     user: {
       id: user._id,
       name: user.name,
@@ -327,15 +356,20 @@ export const login = asyncHandler(async (req, res) => {
 export const logoutUser = asyncHandler(async (req, res) => {
   if (req.user?._id) {
     await clearRefreshSession(req.user._id);
-  } else if (req.cookies.refreshToken) {
-    try {
-      const decoded = jwt.verify(
-        req.cookies.refreshToken,
-        process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET
-      );
-      await clearRefreshSession(decoded.id);
-    } catch {
-      // Ignore invalid refresh token during logout.
+  } else {
+    const refreshToken = req.cookies?.refreshToken || req.body?.refreshToken;
+    if (refreshToken) {
+      try {
+        const decoded = jwt.verify(
+          refreshToken,
+          process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET
+        );
+        if (decoded.type === "refresh" && decoded.id) {
+          await clearRefreshSession(decoded.id);
+        }
+      } catch {
+        // Ignore invalid refresh token during logout.
+      }
     }
   }
 
@@ -367,58 +401,26 @@ export const verifyOtp = asyncHandler(async (req, res) => {
   // Normalize email to lowercase
   const normalizedEmail = email.toLowerCase().trim();
 
-  console.log(`\n📍 OTP verification attempt for: ${normalizedEmail}`);
-  console.log(`   Received OTP: "${otp}" (length: ${otp.length}, trimmed: "${otp.trim()}")`);
-
   // Check if user already exists first (to avoid creating duplicate users)
   const existingUser = await User.findOne({ email: normalizedEmail });
   if (existingUser) {
-    console.log("❌ User already exists for email:", normalizedEmail);
-    // Clean up any orphaned OTP records
-    await OtpRegistration.deleteOne({ email: normalizedEmail });
     throw new ConflictError("User already exists. Please log in.");
   }
 
-  console.log("✓ User doesn't exist yet");
-
-  const otpRecord = await OtpRegistration.findOne({ email: normalizedEmail });
-
-  // If OTP isn't in DB, treat it as "OTP not requested / invalid email / expired"
-  if (!otpRecord) {
-    console.error("❌ No OTP record found for email:", normalizedEmail);
-    throw new ValidationError("OTP not found or expired. Please request a new OTP.");
-  }
-
-  console.log("✓ OTP record found in database");
-
-  if (otpRecord.expiresAt.getTime() < Date.now()) {
-    // Clean up expired OTP record
-    console.error("❌ OTP expired for email:", normalizedEmail);
-    await OtpRegistration.deleteOne({ email: normalizedEmail });
-    throw new ValidationError("OTP expired. Please request a new OTP.");
-  }
-
-  console.log("✓ OTP is not expired");
-
-  // Verify OTP - compareOtp now returns false instead of throwing on error
-  const isOtpValid = compareOtp({ otp: otp.trim(), otpHash: otpRecord.otpHash });
-  if (!isOtpValid) {
-    console.error("❌ Invalid OTP for email:", normalizedEmail);
-    console.error("   User will need to request a new OTP");
-    throw new ValidationError("Invalid OTP. Please try again.");
-  }
-
-  console.log("✓ OTP is valid");
+  const otpRecord = await consumeOtp({ email: normalizedEmail, otp });
 
   const createOrReturnExistingUser = async () => {
     const existingUser = await User.findOne({ email: normalizedEmail });
     if (existingUser) {
-      console.log("✓ User already exists after OTP verification; returning successful response");
-
       if (otpRecord.role === "doctor") {
         const existingDoctor = await Doctor.findOne({ user: existingUser._id });
         if (!existingDoctor) {
-          await Doctor.create({ user: existingUser._id });
+          await Doctor.create({
+            user: existingUser._id,
+            status: "inactive",
+            isAvailable: false,
+            verificationStatus: "pending",
+          });
         }
       } else {
         await Patient.updateOne(
@@ -441,9 +443,7 @@ export const verifyOtp = asyncHandler(async (req, res) => {
         );
       }
 
-      await OtpRegistration.deleteOne({ email: normalizedEmail }).catch(() => {});
-
-      const { accessToken } = await issueAuthTokens(existingUser._id, res);
+      await issueAuthTokens(existingUser._id, res);
 
       return res.status(200).json({
         success: true,
@@ -454,7 +454,6 @@ export const verifyOtp = asyncHandler(async (req, res) => {
           email: existingUser.email,
           role: existingUser.role,
         },
-        accessToken,
       });
     }
 
@@ -467,7 +466,6 @@ export const verifyOtp = asyncHandler(async (req, res) => {
   }
 
   try {
-    console.log("→ Creating user account...");
     // Create user based on the pending role
     const user = await User.create({
       name: otpRecord.name,
@@ -476,13 +474,14 @@ export const verifyOtp = asyncHandler(async (req, res) => {
       role: otpRecord.role,
     });
 
-    console.log("✓ User created successfully:", user._id);
-
     // Create associated profile
-    console.log("→ Creating user profile...");
     if (otpRecord.role === "doctor") {
-      await Doctor.create({ user: user._id });
-      console.log("✓ Doctor profile created");
+      await Doctor.create({
+        user: user._id,
+        status: "inactive",
+        isAvailable: false,
+        verificationStatus: "pending",
+      });
     } else {
       await Patient.updateOne(
         { user: user._id },
@@ -502,22 +501,9 @@ export const verifyOtp = asyncHandler(async (req, res) => {
         },
         { upsert: true }
       );
-      console.log("✓ Patient profile created");
     }
 
-    // Delete OTP record - IMPORTANT: must succeed before returning
-    console.log("→ Cleaning up OTP record...");
-    const deleteResult = await OtpRegistration.deleteOne({ email: normalizedEmail });
-    if (deleteResult.deletedCount === 0) {
-      console.warn("⚠️  OTP record deletion returned 0 - may indicate issue");
-    } else {
-      console.log("✓ OTP record deleted");
-    }
-
-    const { accessToken } = await issueAuthTokens(user._id, res);
-
-    console.log("✓ Registration complete for:", normalizedEmail);
-    console.log("✓ Access token generated");
+    await issueAuthTokens(user._id, res);
 
     return res.status(201).json({
       success: true,
@@ -528,18 +514,20 @@ export const verifyOtp = asyncHandler(async (req, res) => {
         email: user.email,
         role: user.role,
       },
-      accessToken,
     });
   } catch (error) {
     if (error?.code === 11000) {
-      console.log("⚠️ Duplicate user creation detected; returning existing account response");
-
       const duplicateUser = await User.findOne({ email: normalizedEmail });
       if (duplicateUser) {
         if (otpRecord.role === "doctor") {
           const existingDoctor = await Doctor.findOne({ user: duplicateUser._id });
           if (!existingDoctor) {
-            await Doctor.create({ user: duplicateUser._id });
+            await Doctor.create({
+              user: duplicateUser._id,
+              status: "inactive",
+              isAvailable: false,
+              verificationStatus: "pending",
+            });
           }
         } else {
           const existingPatient = await Patient.findOne({ user: duplicateUser._id });
@@ -548,9 +536,7 @@ export const verifyOtp = asyncHandler(async (req, res) => {
           }
         }
 
-        await OtpRegistration.deleteOne({ email: normalizedEmail }).catch(() => {});
-
-        const { accessToken } = await issueAuthTokens(duplicateUser._id, res);
+        await issueAuthTokens(duplicateUser._id, res);
 
         return res.status(200).json({
           success: true,
@@ -561,15 +547,12 @@ export const verifyOtp = asyncHandler(async (req, res) => {
             email: duplicateUser.email,
             role: duplicateUser.role,
           },
-          accessToken,
         });
       }
     }
 
     const recoveredUser = await User.findOne({ email: normalizedEmail });
     if (recoveredUser) {
-      console.log("⚠️ User exists after a post-create error; reconciling patient profile and completing registration");
-
       if (otpRecord.role === "doctor") {
         await Doctor.updateOne(
           { user: recoveredUser._id },
@@ -604,9 +587,7 @@ export const verifyOtp = asyncHandler(async (req, res) => {
         );
       }
 
-      await OtpRegistration.deleteOne({ email: normalizedEmail }).catch(() => {});
-
-      const { accessToken } = await issueAuthTokens(recoveredUser._id, res);
+      await issueAuthTokens(recoveredUser._id, res);
 
       return res.status(200).json({
         success: true,
@@ -617,19 +598,10 @@ export const verifyOtp = asyncHandler(async (req, res) => {
           email: recoveredUser.email,
           role: recoveredUser.role,
         },
-        accessToken,
       });
     }
 
-    // If user creation fails, clean up the OTP record to allow retry
-    console.error("❌ User/profile creation failed:", error.message);
-    console.error("   Error details:", error);
-    try {
-      const deleteResult = await OtpRegistration.deleteOne({ email: normalizedEmail });
-      console.log(`   Cleaned up OTP record (deleted: ${deleteResult.deletedCount})`);
-    } catch (deleteError) {
-      console.error("   Failed to clean up OTP:", deleteError.message);
-    }
+    console.error("User/profile creation failed after OTP verification");
     throw error;
   }
 });
@@ -639,77 +611,81 @@ export const verifyOtp = asyncHandler(async (req, res) => {
 export const refreshTokenController = asyncHandler(async (req, res) => {
   let token;
 
-  console.log("\n📍 Refresh token request received");
-  console.log("Authorization header:", req.headers.authorization ? "present" : "missing");
-  console.log("Cookie refresh token:", req.cookies.refreshToken ? "present" : "missing");
-
   // Get refresh token from Bearer header
   if (
     req.headers.authorization &&
     req.headers.authorization.startsWith("Bearer ")
   ) {
     token = req.headers.authorization.split(" ")[1];
-    console.log("✓ Token extracted from Authorization header");
   }
 
   // Get refresh token from cookies if not in header
   if (!token && req.cookies.refreshToken) {
     token = req.cookies.refreshToken;
-    console.log("✓ Token from cookie");
   }
 
   if (!token) {
-    console.error("✗ No refresh token found");
     throw new UnauthorizedError("No refresh token provided");
   }
 
   let decoded;
   try {
     decoded = jwt.verify(token, process.env.JWT_REFRESH_SECRET || process.env.JWT_SECRET);
-    console.log("✓ Token verified for user:", decoded.id);
   } catch (error) {
-    console.error("✗ Token verification failed:", error.message);
     clearAuthCookies(res);
     throw error;
   }
 
   if (decoded.type !== "refresh") {
-    console.error("✗ Invalid token type:", decoded.type);
     clearAuthCookies(res);
     throw new UnauthorizedError("Invalid refresh token");
   }
 
-  const user = await User.findById(decoded.id).select("refreshTokenHash refreshTokenExpiresAt lockUntil");
+  const user = await User.findById(decoded.id).select(
+    "refreshTokenHash refreshTokenExpiresAt refreshTokenRotatedAt tokenVersion name email role"
+  );
 
   if (!user?.refreshTokenHash || !user?.refreshTokenExpiresAt) {
-    console.error("✗ Refresh session not found");
     clearAuthCookies(res);
     throw new UnauthorizedError("Refresh session not found");
   }
 
   if (new Date(user.refreshTokenExpiresAt).getTime() <= Date.now()) {
-    console.error("✗ Refresh token expired");
     await clearRefreshSession(decoded.id);
     clearAuthCookies(res);
     throw new UnauthorizedError("Refresh token expired");
   }
 
   if (user.refreshTokenHash !== hashToken(token)) {
-    console.error("✗ Token hash mismatch");
+    const rotatedAt = user.refreshTokenRotatedAt?.getTime();
+    if (
+      rotatedAt &&
+      Date.now() >= rotatedAt &&
+      Date.now() - rotatedAt <= REFRESH_CONCURRENCY_GRACE_MS
+    ) {
+      throw new ConflictError("Refresh token was already rotated. Retry with the latest session.");
+    }
+
     await lockAccountForSuspiciousActivity(decoded.id);
     clearAuthCookies(res);
     throw new UnauthorizedError("Suspicious activity detected. Your account has been temporarily locked.");
   }
 
-  console.log("✓ Issuing new tokens...");
-  const { accessToken, refreshToken } = await issueAuthTokens(decoded.id, res);
+  const rotated = await rotateRefreshToken(decoded.id, token, user.tokenVersion ?? 0, res);
+  if (!rotated) {
+    throw new ConflictError("Refresh token was already rotated. Retry with the latest session.");
+  }
 
   res.status(200).json({
     success: true,
     message: "Tokens refreshed successfully",
-    accessToken,
-    refreshToken,
     refreshTokenExpiresAt: new Date(Date.now() + REFRESH_TOKEN_COOKIE_MAX_AGE_MS).toISOString(),
+    user: {
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    },
   });
 });
 
@@ -750,8 +726,8 @@ export const forgotPassword = asyncHandler(async (req, res) => {
           <p>If you did not request this, you can safely ignore this email.</p>
         </div>
       `,
-    }).catch((emailError) => {
-      console.error(`Failed to send password reset email to ${user.email}:`, emailError.message);
+    }).catch(() => {
+      console.error("Password reset email delivery failed");
       // Log but don't block password reset request
     });
   }
@@ -787,11 +763,15 @@ export const resetPassword = asyncHandler(async (req, res) => {
         lockUntil: null,
         suspiciousActivityCount: 0,
       },
+      $inc: {
+        tokenVersion: 1,
+      },
       $unset: {
         passwordResetToken: 1,
         passwordResetExpiresAt: 1,
         refreshTokenHash: 1,
         refreshTokenExpiresAt: 1,
+        refreshTokenRotatedAt: 1,
       },
     }
   );
@@ -833,9 +813,13 @@ export const changePassword = asyncHandler(async (req, res) => {
         lockUntil: null,
         suspiciousActivityCount: 0,
       },
+      $inc: {
+        tokenVersion: 1,
+      },
       $unset: {
         refreshTokenHash: 1,
         refreshTokenExpiresAt: 1,
+        refreshTokenRotatedAt: 1,
         passwordResetToken: 1,
         passwordResetExpiresAt: 1,
       },
